@@ -18,6 +18,21 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useEffect, useRef, useState } = React
 
+    /**
+     * The dialog is portalled to `document.body`: the shell's overlay seat sits
+     * in the frame's corner, and an ancestor there can constrain or clip a
+     * panel. A portal puts the dialog in the page root instead, where a fixed
+     * layer is the window and no host layout applies.
+     */
+    const createPortal = (() => {
+      try {
+        const dom = require('react-dom')
+        return typeof dom.createPortal === 'function' ? dom.createPortal : undefined
+      } catch {
+        return undefined
+      }
+    })()
+
     /** One locale namespace owns every string this plugin renders. */
     const NS = 'dsh-notes'
 
@@ -927,8 +942,8 @@ window.__ModuleLoader__.load({
 .dsh-notes-git-status{font-size:10px;line-height:1.35;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dsh-notes-git-status[data-kind="ok"]{color:var(--dsw-alias-label-secondary)}
 .dsh-notes-git-status[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
-.dsh-notes-modal{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(0,0,0,.5)}
-.dsh-notes-modal-card{display:flex;flex-direction:column;gap:10px;width:100%;max-width:520px;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:16px 18px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);box-shadow:0 24px 64px rgba(0,0,0,.45)}
+.dsh-notes-modal{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;isolation:isolate;background:rgba(0,0,0,.5);pointer-events:auto}
+.dsh-notes-modal-card{position:relative;display:flex;flex-direction:column;gap:10px;width:min(520px,100%);max-height:calc(100vh - 48px);overflow-y:auto;box-sizing:border-box;padding:16px 18px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);box-shadow:0 24px 64px rgba(0,0,0,.45)}
 .dsh-notes-modal-head{display:flex;align-items:center;gap:6px}
 .dsh-notes-modal-title{flex:1 1 auto;min-width:0;font-size:14px;font-weight:600;line-height:1.3;color:var(--dsw-alias-label-primary)}
 .dsh-notes-modal-close{font-size:18px;line-height:1}
@@ -1533,18 +1548,26 @@ window.__ModuleLoader__.load({
           }, config.repo))
     }
 
-    /** Window-level host of the settings dialog; renders nothing while it is closed. */
+    /**
+     * Host of the settings dialog. It carries its own stylesheet, so it renders
+     * correctly even while the notes page (and its `<style>`) is unmounted, and
+     * it portals to the page root so no host container can clip or reposition it.
+     */
     function GitDialogOverlay({ t }) {
       const open = useGitDialog()
       const config = useGitConfig()
       if (!open) return null
-      return h(GitDialog, {
-        t,
-        config,
-        onClose: () => { setGitDialog(false) },
-        onSave: (value) => { setGitConfig(value); setGitDialog(false) },
-        onClear: () => { setGitConfig(undefined); setGitDialog(false) },
-      })
+      const content = h(React.Fragment, null,
+        h('style', null, CSS),
+        h(GitDialog, {
+          t,
+          config,
+          onClose: () => { setGitDialog(false) },
+          onSave: (value) => { setGitConfig(value); setGitDialog(false) },
+          onClear: () => { setGitConfig(undefined); setGitDialog(false) },
+        }))
+      if (createPortal === undefined || typeof document === 'undefined') return content
+      return createPortal(content, document.body)
     }
 
     /**

@@ -82,7 +82,7 @@
 - **Git 在 Host 半边执行**（`index.js`：`node:child_process` 调 `git`）；浏览器通过 `ctx.connection.rpc.call('/notes-git', 'git', …)` 调用同一个处理函数，通道是插件自己的，只对从本机浏览器认证的 owner Peer 开放。写文件前会校验每个路径都落在笔记目录内，`..` 直接拒绝。
 - **凭据只经过一次请求**：测试连接把密码写进临时凭据文件（`.credentials.test-<pid>`），`git ls-remote` 跑完就删；保存时写进 `.credentials`。两次都用 `-c credential.helper=` 先清空环境里的 helper，再用 `-c credential.helper=store --file="…"` 指定本插件那份，密码从不进命令行、不进仓库配置。路径带引号是因为家目录可能含空格。
 - **页面底部不再有「自动保存在本机浏览器」那行字**：只有浏览器拒绝写入时，才出现「仅本页保存，刷新会丢失」的警告。
-- **设置窗口挂在 `shell.overlay` 上**，所以它是整个窗口中央的浮层、按自身内容定宽，而不是被挤在侧栏的 186px 里；窗口打开期间「点外面收起侧栏」的手势会被挂起，在设置里点来点去不会把后面的笔记栏收掉。
+- **设置窗口用 `react-dom` 的 portal 挂到 `document.body`**，并自带一份 `<style>`，所以它按自身宽度在窗口中央显示，不会被宿主的 overlay 位置裁剪、缩放或挪位（那个座位是角落里的一层，不是全屏舞台）；窗口打开期间「点外面收起侧栏」的手势会被挂起，在设置里点来点去不会把后面的笔记栏收掉。
 - **颜色只用主题里真实存在的 token**：实心按钮用 `--dsw-alias-button-contrast-fill` 配 `--dsw-alias-label-primary-foreground`，这两个在明暗两套配色里一起翻转；**没有**拿 `--dsw-alias-brand-primary` 当底色——它在深色主题里本身就是近白色，这正是之前按钮「白底白字」的原因。
 - **清单文件不进历史**：写入位置由 `git rev-parse --git-path info/exclude` 决定，插件只往这个本地忽略文件里加一行，不碰仓库里被跟踪的 `.gitignore`。
 

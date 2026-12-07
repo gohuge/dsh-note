@@ -14,7 +14,7 @@ Selecting across paragraphs, deleting a range, merging paragraphs with Backspace
 
 ## Using it
 
-1. Expand the right Sidebar → the **Notes** card. The Sidebar then shows the notes page: **a folder tree on the left, the editing surface on the right** (the conversation is pushed to the left; if the Sidebar was collapsed, opening notes expands it first).
+1. Expand the right Sidebar → the **Notes** card. The page opens **fullscreen by default** — the notes take the window and the conversation sits underneath. The presentation switch at the end of the tab strip returns to the pushed column.
 2. **The tree**: folders nest to any depth and notes live in them (or at the top level). `⋯` at the end of a row holds that row's actions — new note here, new subfolder, rename, move to the top level, delete. Click a folder (or its caret) to fold it. **Drag** any row onto a folder to move it, or onto the empty area to move it to the top level. The number beside a folder counts the notes below it, subfolders included. **Deleting a folder never deletes writing**: its notes and subfolders move up to its parent.
 3. **Search**: the field at the top of the tree filters every note by **body and title**, case-insensitively. A hit shows the folder it lives in (e.g. `Work / Deep`), and clicking it opens the note. `Esc` or `×` clears the field.
 4. **Opening a note places the caret** — including an empty note — so you can type immediately. **Click anywhere** (including the empty space below the text) and write. Arrow keys, `Shift`+arrows, drag selection across paragraphs, `Ctrl/Cmd+A`, `Backspace`/`Delete` and `Ctrl/Cmd+Z` are native.
@@ -28,13 +28,37 @@ Selecting across paragraphs, deleting a range, merging paragraphs with Backspace
 9. `Esc` closes the menu or leaves the surface; the **Live / Source** switch at the top shows the whole note as Markdown.
 10. Deleting a note (the button turns into *Confirm delete*) continues with the most recently edited note; the arrow on the right collapses the notes; clicking the conversation collapses it too.
 
+## Git sync
+
+Under the tree sits the **Git repository** setting:
+
+1. The first time it is an empty form with three fields (the last two may be left blank):
+   - **Repository**: an absolute path to a local Git repository, or a clone URL (`https://…`, `git@…`).
+   - **Branch**: blank means the repository's current branch.
+   - **Notes folder**: the subdirectory the notes are written into, `notes` by default.
+2. Saving collapses the form into one **Commit and push** button. Pressing it runs, in order:
+   - `git pull --ff-only` (skipped, not failed, when the branch has no upstream);
+   - every note is written as `<folder>/<subfolder>/<title>.md`; files this plugin wrote last time that no longer match a note are deleted;
+   - `git add` + `git commit` (nothing to commit is a success);
+   - `git push` (the first push sets the upstream).
+3. The status line reports `Pushed N files · <sha>`, or the exact reason it failed (`git pull failed: …`). `···` reopens the setting; **Remove this repository** clears it.
+
+Facts worth knowing:
+
+- With a **clone URL**, the repository is cloned into `$DSH_HOME/notes-git/<name>` (`~/.dsh/notes-git/<name>` when `DSH_HOME` is unset) and reused afterwards.
+- `git` must be on the host's `PATH`; otherwise the status line says it was not found.
+- The mirror is **one-way**: hand edits inside the repository are overwritten on the next sync, and nothing is imported back.
+- The plugin's own manifest, `notes/.dsh-notes-manifest.json`, is added to the repository's `.git/info/exclude` — a local ignore, so no `.gitignore` in the repository is edited and the file is never committed.
+- Commits use the repository's `user.name` / `user.email`; when they are unset, `DSH Notes <dsh-notes@localhost>` is supplied for that one commit instead of changing any configuration.
+- The page calls a host endpoint on this plugin's own RPC channel (`/notes-git`, endpoint `git`) and `git` runs on the host machine; only this machine's authenticated owner peer can reach it. The shared `/api` channel is not used because it accepts exactly one interceptor and the API gateway owns it.
+
 ## Where the data lives
 
-Only in **this browser's localStorage**: `dsh-notes/v2`, holding `{ version, folders, notes }` — both are flat arrays, and `parentId` / `folderId` carry the hierarchy. Display state (which note is open, which folders are folded, live or source) lives in `dsh-notes/ui/v2`.
+Only in **this browser's localStorage**: `dsh-notes/v2`, holding `{ version, folders, notes }` — both are flat arrays, and `parentId` / `folderId` carry the hierarchy. Display state (which note is open, which folders are folded, live or source) lives in `dsh-notes/ui/v2`; the Git repository setting lives in `dsh-notes/git/v1`.
 
 **Notes are no longer grouped per Workspace**: every Workspace in this browser shares one notebook, and folders classify it.
 
-Nothing is sent to the model, nothing is written to Workspace files, and nothing syncs to another device.
+Nothing is sent to the model and nothing is written to Workspace files; notes only reach a file system when you press **Commit and push**, and then only into the repository you configured.
 
 - **The previous version migrates itself**: if `dsh-notes/v1` (the per-Workspace layout) is still there, the first start flattens all of its notes into the top level and writes `v2`; the old key is kept for rollback.
 - **Storage is always Markdown.** The editing surface is presentation; every input serializes the DOM back to Markdown (`domToMarkdown`) before storing, so **Source** shows exactly what is stored.
@@ -50,6 +74,9 @@ Nothing is sent to the model, nothing is written to Workspace files, and nothing
 - The menu's commands use `execCommand` (`bold`, `italic`, `formatBlock`, `insertUnorderedList`, `insertHorizontalRule`, `insertHTML`, …), so they join the native undo stack; the DOM is serialized immediately afterwards. Menu items call `preventDefault` on `mousedown` so clicking one does not drop the text selection.
 - The table toolbar does **not** use `execCommand`: it edits the DOM directly (adding and removing `td`/`th`, creating rows) and then serializes, because adding a column has to reach the same cell in every row, which a command-style API cannot express.
 - Moves in the tree are cycle-checked: a folder cannot be dropped into itself or into one of its descendants.
+- **Fullscreen** goes through the Sidebar controller's `toggleFullscreen`, the same action the panel's presentation button records, so the columns, the presentation, and the saved layout move together. The page asks once, only while its tab is visible, so a deliberate retreat to the pushed column is never overridden.
+- **Git runs in the Host half** (`index.js`, `node:child_process` calling `git`); the page calls the same handler with `ctx.connection.rpc.call('/notes-git', 'git', …)`, on a channel of the plugin's own, which only this machine's authenticated owner peer can reach. Every path is checked to stay inside the notes directory, and a `..` segment is refused rather than repaired.
+- **The manifest stays out of history**: its location comes from `git rev-parse --git-path info/exclude`, so the plugin adds one line to a local ignore file and never edits a tracked `.gitignore`.
 
 ## Layout
 
@@ -57,8 +84,8 @@ Nothing is sent to the model, nothing is written to Workspace files, and nothing
 dsh-note/
 ├── package.json       # bundle manifest: exports / dsh.bundle / dsh.client
 ├── cordis.patch.yml   # patch: inserts the dsh-notes plugin row
-├── index.js           # Host half (empty apply, registers no tools)
-├── client.js          # Client half: tree, search, note page, DOM⇄Markdown, table commands, storage
+├── index.js           # Host half: the `notes/git` endpoint that runs git and writes the files
+├── client.js          # Client half: tree, search, note page, DOM⇄Markdown, table commands, storage, Git UI
 ├── locale/            # plugin page title, description, detail document
 ├── icon.svg           # plugin icon
 └── docs/              # the detail page's single image
@@ -68,19 +95,22 @@ dsh-note/
 
 1. **Markers are never shown back**: Typora and Obsidian reveal the `**`/`#` around the caret so you can edit it; here a marker is consumed as it is typed, so use **Source** to change raw Markdown.
 2. **A smaller Markdown subset**: headings 1–6, paragraphs, single-level lists, quotes, dividers, fenced code, inline code, bold, italic, links, **pipe tables**. No task lists, images, nested lists, footnotes, math or Mermaid.
+3. **No Typora-style file management**: in Typora the file on disk *is* the document; here the document lives in browser storage and is exported one way into Git, so the two are not the same copy.
 3. **The table toolbar is smaller than Typora's**: add/remove row and column, delete table — but no column dragging, no alignment buttons, no merged cells, no header toggle; alignment is the `:---` syntax.
 4. **Code blocks are not highlighted**, and the language tag on a fence is lost on a round trip.
 5. **Fewer editing aids**: only lists continue automatically; no Tab indent/outdent (Tab walks table cells), `Ctrl+K` opens a link field, no select-block or select-line shortcut, no outline, typewriter or focus mode.
 6. **Undo is the browser's**: it works while editing, but switching notes or going through Source resets the stack, and the table's structural edits change the DOM directly, so they are not undoable.
 7. **Paste is plain text**: Typora pastes rich content and images; this keeps text and parses it as Markdown.
 8. **No images or attachments**: text only, nothing is written to disk.
-9. **One order per level**: folders sort by name, notes by last edit; there is no manual ordering and no sync across browsers or devices.
+9. **One order per level**: folders sort by name, notes by last edit; there is no manual ordering and no sync across browsers or devices by itself (configure Git sync for that).
 
 ## Known limitations
 
 - The right Sidebar exists per Session: with no Session open there is no notes entry (the notes themselves are independent of Workspaces).
 - After turning the plugin off, an empty "nothing can view this content" tab can stay in the Sidebar; close it (the notes themselves are untouched).
 - Dragging uses native HTML5 drag & drop, which does not work on touch screens; use **Move to top level** from the row's `⋯` menu there.
+- Git sync commits the whole notebook: there is no "sync this note only", and one notebook maps to one repository.
+- Fullscreen is the panel's presentation mode, not browser fullscreen: the window chrome stays.
 
 ## Install
 

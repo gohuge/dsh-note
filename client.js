@@ -33,6 +33,8 @@ window.__ModuleLoader__.load({
     const LEGACY_KEY = 'dsh-notes/v1'
     /** Display state: the open note, the folded folders, and the two switches. */
     const UI_KEY = 'dsh-notes/ui/v2'
+    /** Where the notes are mirrored: a Git repository, its branch, and a directory. */
+    const GIT_KEY = 'dsh-notes/git/v1'
 
     // ---------------------------------------------------------------- storage
 
@@ -256,6 +258,112 @@ window.__ModuleLoader__.load({
       adoptStore(next)
       scheduleWrite()
       return true
+    }
+
+    // ------------------------------------------------------------------- git
+
+    /** The configured repository, or undefined until the user sets one. */
+    let gitConfig
+    const gitListeners = new Set()
+
+    function readGitConfig() {
+      try {
+        const raw = localGet(GIT_KEY)
+        if (typeof raw !== 'string') return undefined
+        const parsed = JSON.parse(raw)
+        if (parsed === null || typeof parsed !== 'object') return undefined
+        if (typeof parsed.repo !== 'string' || parsed.repo.trim() === '') return undefined
+        return {
+          repo: parsed.repo.trim(),
+          branch: typeof parsed.branch === 'string' ? parsed.branch.trim() : '',
+          dir: typeof parsed.dir === 'string' && parsed.dir.trim() !== '' ? parsed.dir.trim() : 'notes',
+        }
+      } catch {
+        return undefined
+      }
+    }
+
+    gitConfig = readGitConfig()
+
+    function subscribeGit(listener) {
+      gitListeners.add(listener)
+      return () => { gitListeners.delete(listener) }
+    }
+
+    function gitSnapshot() {
+      return gitConfig
+    }
+
+    function setGitConfig(next) {
+      gitConfig = next
+      try {
+        if (next === undefined) window.localStorage?.removeItem(GIT_KEY)
+        else localSet(GIT_KEY, JSON.stringify(next))
+      } catch {
+        // The setting is a convenience; an unusable store leaves it in memory.
+      }
+      for (const listener of gitListeners) listener(gitConfig)
+    }
+
+    /**
+     * Call the Host's Git endpoint. The Host half runs `git`; this half only
+     * describes the request, so a window without that endpoint reports why.
+     */
+    let gitCall
+
+    function callGit(payload) {
+      if (gitCall === undefined) {
+        return Promise.reject(new Error('The Git endpoint is unavailable in this window.'))
+      }
+      return gitCall(payload)
+    }
+
+    /** A folder or note name that is safe as one path segment. */
+    function fileSegment(raw, fallback) {
+      const cleaned = String(raw ?? '')
+        .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^[.\s]+|[.\s]+$/g, '')
+        .slice(0, 60)
+        .trim()
+      return cleaned === '' ? fallback : cleaned
+    }
+
+    /**
+     * Mirror the notebook into files: one Markdown file per note, nested by the
+     * folder tree, with duplicate titles in one folder numbered.
+     * @returns relative paths and bodies, ready for the Host to write.
+     */
+    function noteFiles(store, untitled) {
+      const folders = new Map(store.folders.map((folder) => [folder.id, folder]))
+      const pathOf = (folderId) => {
+        const parts = []
+        let cursor = folderId
+        let guard = 0
+        while (typeof cursor === 'string' && folders.has(cursor) && guard < 64) {
+          parts.unshift(fileSegment(folders.get(cursor).name, 'Folder'))
+          cursor = folders.get(cursor).parentId
+          guard += 1
+        }
+        return parts
+      }
+      const used = new Set()
+      const files = []
+      const ordered = [...store.notes].sort((a, b) => (a.createdAt - b.createdAt) || a.id.localeCompare(b.id))
+      for (const note of ordered) {
+        const parent = pathOf(note.folderId)
+        const base = fileSegment(noteLabel(note, untitled), untitled)
+        let name = `${base}.md`
+        let counter = 2
+        while (used.has([...parent, name].join('/').toLowerCase())) {
+          name = `${base} ${counter}.md`
+          counter += 1
+        }
+        used.add([...parent, name].join('/').toLowerCase())
+        files.push({ path: [...parent, name].join('/'), body: note.body })
+      }
+      return files
     }
 
     // ------------------------------------------------------------------- tree
@@ -791,6 +899,24 @@ window.__ModuleLoader__.load({
 .dsh-notes-tree-empty{padding:10px 8px;color:var(--dsw-alias-label-caption);font-size:12px;line-height:1.5}
 .dsh-notes-tree-path{display:block;color:var(--dsw-alias-label-caption);font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .dsh-notes-tree-foot{flex:none;display:flex;align-items:center;gap:4px;padding:4px 6px 8px;border-top:1px solid var(--dsw-alias-border-l1)}
+.dsh-notes-git{flex:none;display:flex;flex-direction:column;gap:4px;padding:6px;border-top:1px solid var(--dsw-alias-border-l1)}
+.dsh-notes-git-head{display:flex;align-items:center;gap:4px;min-height:18px}
+.dsh-notes-git-title{font-size:11px;font-weight:600;line-height:1;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-notes-git-dot{font-size:12px;line-height:1;letter-spacing:1px}
+.dsh-notes-git-field{display:flex;flex-direction:column;gap:2px;font-size:11px;line-height:1.3;color:var(--dsw-alias-label-caption)}
+.dsh-notes-git-input{width:100%;box-sizing:border-box;height:22px;padding:0 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:4px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
+.dsh-notes-git-input:focus{border-color:var(--dsw-alias-focus-ring-color,var(--dsw-alias-border-l2))}
+.dsh-notes-git-actions{display:flex;gap:4px}
+.dsh-notes-git-sync{display:flex;align-items:center;justify-content:center;width:100%;height:26px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-hover-solid));color:var(--dsw-alias-label-on-brand,#fff);font:inherit;font-size:12px;line-height:1;cursor:pointer}
+.dsh-notes-git-sync:hover{filter:brightness(1.06)}
+.dsh-notes-git-sync:disabled{cursor:default;opacity:.6}
+.dsh-notes-git-sync:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:1px}
+.dsh-notes-git-target{font-size:10px;line-height:1.3;color:var(--dsw-alias-label-caption);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.dsh-notes-git-status{font-size:10px;line-height:1.35;color:var(--dsw-alias-label-caption);overflow-wrap:anywhere}
+.dsh-notes-git-status[data-kind="ok"]{color:var(--dsw-alias-label-secondary)}
+.dsh-notes-git-status[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
+.dsh-notes-btn[data-primary="true"]{background:var(--dsw-alias-interactive-bg-hover-solid);color:var(--dsw-alias-label-primary)}
+.dsh-notes-btn:disabled{cursor:default;opacity:.5}
 .dsh-notes-rename{flex:1 1 auto;min-width:0;height:20px;padding:0 4px;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
 .dsh-notes-menu{position:absolute;z-index:8;display:flex;flex-direction:column;min-width:184px;padding:4px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));box-shadow:var(--dsw-elevation-panel,0 10px 28px rgba(0,0,0,.28))}
 .dsh-notes-menu-item{display:flex;align-items:center;gap:10px;width:100%;height:26px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1;text-align:left;cursor:pointer}
@@ -902,6 +1028,12 @@ window.__ModuleLoader__.load({
       return value
     }
 
+    function useGitConfig() {
+      const [value, setValue] = useState(gitSnapshot)
+      useEffect(() => subscribeGit(setValue), [])
+      return value
+    }
+
     // ------------------------------------------------------------------- tree
 
     /**
@@ -914,6 +1046,7 @@ window.__ModuleLoader__.load({
       const [armed, setArmed] = useState(undefined)
       const [dropTarget, setDropTarget] = useState(undefined)
       const treeRef = useRef(null)
+      const git = useGitConfig()
 
       const closeMenu = () => {
         setMenu(undefined)
@@ -1244,6 +1377,14 @@ window.__ModuleLoader__.load({
           onClick: () => { onNewNote(null) },
         }, h(PlusIcon, null), h('span', null, t('newNote')))),
 
+      h(GitSection, {
+        t,
+        store,
+        config: git,
+        onSave: (value) => { setGitConfig(value) },
+        onClear: () => { setGitConfig(undefined) },
+      }),
+
       menu === undefined
         ? null
         : h('div', {
@@ -1263,6 +1404,167 @@ window.__ModuleLoader__.load({
             'data-danger': item.danger === true ? 'true' : undefined,
             onClick: item.run,
           }, h('span', { className: 'dsh-notes-menu-label' }, item.label))))))
+    }
+
+    // --------------------------------------------------------------------- git
+
+    /**
+     * The Git strip under the tree: a repository setting until one is set, then
+     * a button that mirrors the notes into it and pushes. The Host half does the
+     * work; this only collects the setting and shows the outcome.
+     */
+    function GitSection({ t, store, config, onSave, onClear }) {
+      const [editing, setEditing] = useState(config === undefined)
+      const [repo, setRepo] = useState(config?.repo ?? '')
+      const [branch, setBranch] = useState(config?.branch ?? '')
+      const [dir, setDir] = useState(config?.dir ?? 'notes')
+      const [busy, setBusy] = useState(false)
+      const [status, setStatus] = useState(undefined)
+
+      const save = () => {
+        const value = repo.trim()
+        if (value === '') return
+        onSave({ repo: value, branch: branch.trim(), dir: dir.trim() === '' ? 'notes' : dir.trim() })
+        setEditing(false)
+        setStatus(undefined)
+      }
+
+      const sync = async () => {
+        if (config === undefined || busy) return
+        setBusy(true)
+        setStatus({ kind: 'busy', text: t('gitSyncing') })
+        try {
+          const files = noteFiles(store, t('untitled'))
+          const message = t('gitCommitMessage', { date: new Date().toISOString().slice(0, 16).replace('T', ' ') })
+          const result = await callGit({
+            action: 'sync',
+            repo: config.repo,
+            branch: config.branch,
+            dir: config.dir,
+            files,
+            message,
+          })
+          if (result !== null && typeof result === 'object' && result.ok === true) {
+            const value = result.value ?? {}
+            setStatus({
+              kind: 'ok',
+              text: t('gitSynced', {
+                n: value.files ?? files.length,
+                sha: value.sha === '' || value.sha === undefined ? '—' : value.sha,
+              }),
+            })
+          } else {
+            setStatus({ kind: 'error', text: String(result?.error?.message ?? t('gitFailed')) })
+          }
+        } catch (error) {
+          setStatus({ kind: 'error', text: error instanceof Error ? error.message : String(error) })
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const head = h('div', { className: 'dsh-notes-git-head' },
+        h('span', { className: 'dsh-notes-git-title' }, t('gitTitle')),
+        h('span', { className: 'dsh-notes-panel-spacer' }),
+        config === undefined
+          ? null
+          : h('button', {
+            type: 'button',
+            className: 'dsh-notes-iconbtn',
+            'aria-label': t('gitEdit'),
+            title: t('gitEdit'),
+            onClick: () => {
+              setRepo(config.repo)
+              setBranch(config.branch)
+              setDir(config.dir)
+              setEditing(!editing)
+              setStatus(undefined)
+            },
+          }, h('span', { className: 'dsh-notes-git-dot' }, '···')))
+
+      if (editing) {
+        return h('div', { className: 'dsh-notes-git' },
+          head,
+          h('label', { className: 'dsh-notes-git-field' },
+            h('span', null, t('gitRepo')),
+            h('input', {
+              className: 'dsh-notes-git-input',
+              value: repo,
+              placeholder: t('gitRepoPlaceholder'),
+              'aria-label': t('gitRepo'),
+              spellCheck: false,
+              onChange: (event) => { setRepo(event.target.value) },
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') { event.preventDefault(); save() }
+                if (event.key === 'Escape') { event.stopPropagation(); setEditing(config !== undefined) }
+              },
+            })),
+          h('label', { className: 'dsh-notes-git-field' },
+            h('span', null, t('gitBranch')),
+            h('input', {
+              className: 'dsh-notes-git-input',
+              value: branch,
+              placeholder: t('gitBranchPlaceholder'),
+              'aria-label': t('gitBranch'),
+              spellCheck: false,
+              onChange: (event) => { setBranch(event.target.value) },
+            })),
+          h('label', { className: 'dsh-notes-git-field' },
+            h('span', null, t('gitDir')),
+            h('input', {
+              className: 'dsh-notes-git-input',
+              value: dir,
+              placeholder: 'notes',
+              'aria-label': t('gitDir'),
+              spellCheck: false,
+              onChange: (event) => { setDir(event.target.value) },
+            })),
+          h('div', { className: 'dsh-notes-git-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsh-notes-btn',
+              'data-primary': 'true',
+              disabled: repo.trim() === '',
+              onClick: save,
+            }, t('save')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-notes-btn',
+              onClick: () => {
+                setEditing(config !== undefined)
+                if (config === undefined) setStatus(undefined)
+              },
+            }, t('cancel'))),
+          config === undefined
+            ? null
+            : h('button', {
+              type: 'button',
+              className: 'dsh-notes-btn',
+              'data-danger': 'true',
+              onClick: () => { onClear(); setEditing(true); setRepo(''); setBranch(''); setDir('notes') },
+            }, t('gitRemove')))
+      }
+
+      return h('div', { className: 'dsh-notes-git' },
+        head,
+        config === undefined
+          ? null
+          : h('button', {
+            type: 'button',
+            className: 'dsh-notes-git-sync',
+            disabled: busy,
+            onClick: () => { void sync() },
+          }, busy ? t('gitSyncing') : t('gitSync')),
+        config === undefined
+          ? null
+          : h('span', { className: 'dsh-notes-git-target' }, config.repo),
+        status === undefined
+          ? null
+          : h('span', {
+            className: 'dsh-notes-git-status',
+            'data-kind': status.kind,
+            role: status.kind === 'error' ? 'alert' : 'status',
+          }, status.text))
     }
 
     // ------------------------------------------------------------ rich surface
@@ -1881,18 +2183,35 @@ window.__ModuleLoader__.load({
      * both tab kinds on this one component keeps older tabs working and means
      * switching notes never changes the tab.
      */
-    function NotesWorkspace({ t, collapseSidebar }) {
+    function NotesWorkspace({ t, collapseSidebar, expandFullscreen, useTabInfo }) {
       const store = useNotebook()
       const ui = useNotesUi()
+      const info = useTabInfo()
       const [search, setSearch] = useState('')
       const [armedDelete, setArmedDelete] = useState(0)
       const [storageDegraded, setStorageDegraded] = useState(degraded)
+      const expandedOnce = useRef(false)
 
       useEffect(() => {
         const onDegraded = () => { setStorageDegraded(true) }
         degradedListeners.add(onDegraded)
         return () => { degradedListeners.delete(onDegraded) }
       }, [])
+
+      // Opening the Notes page gives the notes the window: the panel enters its
+      // fullscreen presentation once per tab, and only while it is on screen, so
+      // a deliberate retreat to the pushed column is never overridden.
+      useEffect(() => {
+        if (expandedOnce.current) return
+        if (info.tab.visible !== true) return
+        if (info.sidebar.fullscreen === true) {
+          expandedOnce.current = true
+          return
+        }
+        expandedOnce.current = true
+        const frame = window.requestAnimationFrame(() => { expandFullscreen() })
+        return () => { window.cancelAnimationFrame?.(frame) }
+      }, [info.tab.visible, info.sidebar.fullscreen])
 
       const openId = ui.openId
       const note = openId === undefined ? undefined : store.notes.find((item) => item.id === openId)
@@ -2047,6 +2366,22 @@ window.__ModuleLoader__.load({
     }
 
     // ---------------------------------------------------------- the gesture
+
+    /**
+     * Give the notes the window: the panel's fullscreen presentation, through
+     * the controller so the layout, the conversation width, and the saved
+     * presentation all move together. Already-fullscreen and floating targets
+     * are left alone by the controller itself.
+     */
+    function expandNotesColumn(ctx) {
+      try {
+        if (!ctx.sidebarRight.isExpanded()) ctx.sidebarRight.toggleExpanded()
+        const target = ctx.sidebarRight.commandTarget?.()
+        if (target !== undefined) ctx.sidebarRight.toggleFullscreen?.(target)
+      } catch {
+        // A window without that surface keeps the pushed column.
+      }
+    }
 
     /**
      * Collapse the column that hosts the note. Recorded through the host's own
@@ -2410,6 +2745,21 @@ window.__ModuleLoader__.load({
             savedHint: 'Saved automatically in this browser',
             placeholder: 'Write Markdown here…',
             editorLabel: 'Note content',
+            save: 'Save',
+            cancel: 'Cancel',
+            gitTitle: 'Git repository',
+            gitRepo: 'Repository',
+            gitRepoPlaceholder: 'Path or clone URL',
+            gitBranch: 'Branch',
+            gitBranchPlaceholder: 'Current branch',
+            gitDir: 'Notes folder',
+            gitSync: 'Commit and push',
+            gitSyncing: 'Syncing…',
+            gitSynced: 'Pushed {n} files · {sha}',
+            gitFailed: 'The sync failed',
+            gitEdit: 'Edit the repository',
+            gitRemove: 'Remove this repository',
+            gitCommitMessage: 'notes: sync {date}',
           }),
           'dsh-notes: English dictionary',
         )
@@ -2473,6 +2823,21 @@ window.__ModuleLoader__.load({
             savedHint: '自动保存在本机浏览器',
             placeholder: '在这里写 Markdown…',
             editorLabel: '笔记内容',
+            save: '保存',
+            cancel: '取消',
+            gitTitle: 'Git 仓库',
+            gitRepo: '仓库',
+            gitRepoPlaceholder: '本地路径或克隆地址',
+            gitBranch: '分支',
+            gitBranchPlaceholder: '当前分支',
+            gitDir: '笔记目录',
+            gitSync: '提交推送',
+            gitSyncing: '同步中…',
+            gitSynced: '已推送 {n} 个文件 · {sha}',
+            gitFailed: '同步失败',
+            gitEdit: '修改仓库设置',
+            gitRemove: '移除这个仓库',
+            gitCommitMessage: 'notes: sync {date}',
           }),
           'dsh-notes: Chinese dictionary',
         )
@@ -2487,6 +2852,31 @@ window.__ModuleLoader__.load({
             return () => {}
           }
         }, `dsh-notes: ${label}`)
+
+        // The Git endpoint lives on the Host, on this plugin's own RPC channel
+        // (the shared `/api` channel accepts one interceptor, and the API
+        // gateway owns it). A composition without a connection leaves the
+        // setting usable but every sync reports why it could not run.
+        if (typeof ctx.inject === 'function') {
+          ctx.inject(['connection'], (sub) => {
+            const rpc = sub.connection?.rpc
+            if (rpc === undefined) return
+            gitCall = async (payload) => {
+              try {
+                return await rpc.call('/notes-git', 'git', payload)
+              } catch (error) {
+                return {
+                  ok: false,
+                  error: {
+                    code: 'notes/git-unreachable',
+                    message: error instanceof Error ? error.message : String(error),
+                    details: {},
+                  },
+                }
+              }
+            }
+          })
+        }
 
         // Both kinds render the same page, so an older tab (or a tab created
         // before this version) keeps working and switching notes never needs a
@@ -2517,6 +2907,7 @@ window.__ModuleLoader__.load({
             locale: NS,
             inject: () => ({
               collapseSidebar: () => { collapseNotesColumn(ctx) },
+              expandFullscreen: () => { expandNotesColumn(ctx) },
             }),
           }, NotesWorkspace)))
 

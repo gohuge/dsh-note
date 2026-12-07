@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-notes-plugin",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Markdown notes in the right Sidebar: a notes directory beside one continuous editing surface, saved as Markdown.",
+  "description": "Markdown notes in the right Sidebar: a searchable folder tree beside one continuous editing surface, saved as Markdown.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

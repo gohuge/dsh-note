@@ -277,6 +277,7 @@ window.__ModuleLoader__.load({
           repo: parsed.repo.trim(),
           branch: typeof parsed.branch === 'string' ? parsed.branch.trim() : '',
           dir: typeof parsed.dir === 'string' && parsed.dir.trim() !== '' ? parsed.dir.trim() : 'notes',
+          username: typeof parsed.username === 'string' ? parsed.username : '',
         }
       } catch {
         return undefined
@@ -858,7 +859,7 @@ window.__ModuleLoader__.load({
     // Every colour, radius, and size reads a host token; a missing token falls
     // back to a neutral value rather than a literal palette.
     const CSS = `
-.dsh-notes-page{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;height:100%;min-height:0;box-sizing:border-box;color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px);line-height:1.5}
+.dsh-notes-page{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;height:100%;min-height:0;box-sizing:border-box;position:relative;color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px);line-height:1.5}
 .dsh-notes-page-head{display:flex;align-items:center;gap:4px;flex:none;padding:8px 8px 6px 12px;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dsh-notes-page-title{flex:1 1 auto;min-width:0;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsh-notes-page-body{flex:1 1 auto;min-height:0;display:flex;min-width:0}
@@ -900,21 +901,26 @@ window.__ModuleLoader__.load({
 .dsh-notes-tree-path{display:block;color:var(--dsw-alias-label-caption);font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .dsh-notes-tree-foot{flex:none;display:flex;align-items:center;gap:4px;padding:4px 6px 8px;border-top:1px solid var(--dsw-alias-border-l1)}
 .dsh-notes-git{flex:none;display:flex;flex-direction:column;gap:4px;padding:6px;border-top:1px solid var(--dsw-alias-border-l1)}
-.dsh-notes-git-head{display:flex;align-items:center;gap:4px;min-height:18px}
-.dsh-notes-git-title{font-size:11px;font-weight:600;line-height:1;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dsh-notes-git-dot{font-size:12px;line-height:1;letter-spacing:1px}
-.dsh-notes-git-field{display:flex;flex-direction:column;gap:2px;font-size:11px;line-height:1.3;color:var(--dsw-alias-label-caption)}
-.dsh-notes-git-input{width:100%;box-sizing:border-box;height:22px;padding:0 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:4px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
-.dsh-notes-git-input:focus{border-color:var(--dsw-alias-focus-ring-color,var(--dsw-alias-border-l2))}
-.dsh-notes-git-actions{display:flex;gap:4px}
 .dsh-notes-git-sync{display:flex;align-items:center;justify-content:center;width:100%;height:26px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-hover-solid));color:var(--dsw-alias-label-on-brand,#fff);font:inherit;font-size:12px;line-height:1;cursor:pointer}
 .dsh-notes-git-sync:hover{filter:brightness(1.06)}
 .dsh-notes-git-sync:disabled{cursor:default;opacity:.6}
 .dsh-notes-git-sync:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:1px}
-.dsh-notes-git-target{font-size:10px;line-height:1.3;color:var(--dsw-alias-label-caption);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.dsh-notes-git-target{display:block;width:100%;padding:0;border:none;background:transparent;color:var(--dsw-alias-label-caption);font:inherit;font-size:10px;line-height:1.3;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;cursor:pointer}
+.dsh-notes-git-target:hover{color:var(--dsw-alias-label-secondary);text-decoration:underline}
 .dsh-notes-git-status{font-size:10px;line-height:1.35;color:var(--dsw-alias-label-caption);overflow-wrap:anywhere}
 .dsh-notes-git-status[data-kind="ok"]{color:var(--dsw-alias-label-secondary)}
 .dsh-notes-git-status[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
+.dsh-notes-modal{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:rgba(0,0,0,.42)}
+.dsh-notes-modal-card{display:flex;flex-direction:column;gap:8px;width:100%;max-width:420px;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));box-shadow:0 18px 48px rgba(0,0,0,.36)}
+.dsh-notes-modal-head{display:flex;align-items:center;gap:6px}
+.dsh-notes-modal-title{flex:1 1 auto;min-width:0;font-size:13px;font-weight:600;line-height:1.3;color:var(--dsw-alias-label-primary)}
+.dsh-notes-modal-close{font-size:16px;line-height:1}
+.dsh-notes-modal-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+.dsh-notes-git-field{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 120px;font-size:11px;line-height:1.3;color:var(--dsw-alias-label-caption)}
+.dsh-notes-git-row{display:flex;gap:8px}
+.dsh-notes-git-input{width:100%;box-sizing:border-box;height:26px;padding:0 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
+.dsh-notes-git-input:focus{border-color:var(--dsw-alias-focus-ring-color,var(--dsw-alias-border-l2))}
+.dsh-notes-git-hint{font-size:10px;line-height:1.4;color:var(--dsw-alias-label-caption)}
 .dsh-notes-btn[data-primary="true"]{background:var(--dsw-alias-interactive-bg-hover-solid);color:var(--dsw-alias-label-primary)}
 .dsh-notes-btn:disabled{cursor:default;opacity:.5}
 .dsh-notes-rename{flex:1 1 auto;min-width:0;height:20px;padding:0 4px;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
@@ -1409,25 +1415,14 @@ window.__ModuleLoader__.load({
     // --------------------------------------------------------------------- git
 
     /**
-     * The Git strip under the tree: a repository setting until one is set, then
-     * a button that mirrors the notes into it and pushes. The Host half does the
-     * work; this only collects the setting and shows the outcome.
+     * The Git strip under the tree. One button: before a repository is set it
+     * opens the settings dialog, afterwards it pushes. The repository line under
+     * it reopens the dialog, so the dialog is the only place settings live.
      */
     function GitSection({ t, store, config, onSave, onClear }) {
-      const [editing, setEditing] = useState(config === undefined)
-      const [repo, setRepo] = useState(config?.repo ?? '')
-      const [branch, setBranch] = useState(config?.branch ?? '')
-      const [dir, setDir] = useState(config?.dir ?? 'notes')
+      const [open, setOpen] = useState(false)
       const [busy, setBusy] = useState(false)
       const [status, setStatus] = useState(undefined)
-
-      const save = () => {
-        const value = repo.trim()
-        if (value === '') return
-        onSave({ repo: value, branch: branch.trim(), dir: dir.trim() === '' ? 'notes' : dir.trim() })
-        setEditing(false)
-        setStatus(undefined)
-      }
 
       const sync = async () => {
         if (config === undefined || busy) return
@@ -1463,108 +1458,264 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const head = h('div', { className: 'dsh-notes-git-head' },
-        h('span', { className: 'dsh-notes-git-title' }, t('gitTitle')),
-        h('span', { className: 'dsh-notes-panel-spacer' }),
-        config === undefined
-          ? null
-          : h('button', {
-            type: 'button',
-            className: 'dsh-notes-iconbtn',
-            'aria-label': t('gitEdit'),
-            title: t('gitEdit'),
-            onClick: () => {
-              setRepo(config.repo)
-              setBranch(config.branch)
-              setDir(config.dir)
-              setEditing(!editing)
-              setStatus(undefined)
-            },
-          }, h('span', { className: 'dsh-notes-git-dot' }, '···')))
-
-      if (editing) {
-        return h('div', { className: 'dsh-notes-git' },
-          head,
-          h('label', { className: 'dsh-notes-git-field' },
-            h('span', null, t('gitRepo')),
-            h('input', {
-              className: 'dsh-notes-git-input',
-              value: repo,
-              placeholder: t('gitRepoPlaceholder'),
-              'aria-label': t('gitRepo'),
-              spellCheck: false,
-              onChange: (event) => { setRepo(event.target.value) },
-              onKeyDown: (event) => {
-                if (event.key === 'Enter') { event.preventDefault(); save() }
-                if (event.key === 'Escape') { event.stopPropagation(); setEditing(config !== undefined) }
-              },
-            })),
-          h('label', { className: 'dsh-notes-git-field' },
-            h('span', null, t('gitBranch')),
-            h('input', {
-              className: 'dsh-notes-git-input',
-              value: branch,
-              placeholder: t('gitBranchPlaceholder'),
-              'aria-label': t('gitBranch'),
-              spellCheck: false,
-              onChange: (event) => { setBranch(event.target.value) },
-            })),
-          h('label', { className: 'dsh-notes-git-field' },
-            h('span', null, t('gitDir')),
-            h('input', {
-              className: 'dsh-notes-git-input',
-              value: dir,
-              placeholder: 'notes',
-              'aria-label': t('gitDir'),
-              spellCheck: false,
-              onChange: (event) => { setDir(event.target.value) },
-            })),
-          h('div', { className: 'dsh-notes-git-actions' },
-            h('button', {
-              type: 'button',
-              className: 'dsh-notes-btn',
-              'data-primary': 'true',
-              disabled: repo.trim() === '',
-              onClick: save,
-            }, t('save')),
-            h('button', {
-              type: 'button',
-              className: 'dsh-notes-btn',
-              onClick: () => {
-                setEditing(config !== undefined)
-                if (config === undefined) setStatus(undefined)
-              },
-            }, t('cancel'))),
-          config === undefined
-            ? null
-            : h('button', {
-              type: 'button',
-              className: 'dsh-notes-btn',
-              'data-danger': 'true',
-              onClick: () => { onClear(); setEditing(true); setRepo(''); setBranch(''); setDir('notes') },
-            }, t('gitRemove')))
-      }
-
       return h('div', { className: 'dsh-notes-git' },
-        head,
+        h('button', {
+          type: 'button',
+          className: 'dsh-notes-git-sync',
+          disabled: busy,
+          title: config === undefined ? t('gitSetUp') : t('gitSyncHint'),
+          onClick: () => {
+            if (config === undefined) setOpen(true)
+            else void sync()
+          },
+        }, busy ? t('gitSyncing') : config === undefined ? t('gitTitle') : t('gitSync')),
         config === undefined
           ? null
           : h('button', {
             type: 'button',
-            className: 'dsh-notes-git-sync',
-            disabled: busy,
-            onClick: () => { void sync() },
-          }, busy ? t('gitSyncing') : t('gitSync')),
-        config === undefined
-          ? null
-          : h('span', { className: 'dsh-notes-git-target' }, config.repo),
+            className: 'dsh-notes-git-target',
+            title: t('gitEdit'),
+            onClick: () => { setOpen(true) },
+          }, config.repo),
         status === undefined
           ? null
           : h('span', {
             className: 'dsh-notes-git-status',
             'data-kind': status.kind,
             role: status.kind === 'error' ? 'alert' : 'status',
-          }, status.text))
+          }, status.text),
+        open
+          ? h(GitDialog, {
+            t,
+            config,
+            onClose: () => { setOpen(false) },
+            onSave: (value) => { onSave(value); setOpen(false); setStatus(undefined) },
+            onClear: () => { onClear(); setOpen(false); setStatus(undefined) },
+          })
+          : null)
+    }
+
+    /**
+     * The settings dialog: repository, branch, notes directory, and an optional
+     * HTTPS account. The connection is tested before saving is allowed, and the
+     * password never leaves the Host once stored.
+     */
+    function GitDialog({ t, config, onClose, onSave, onClear }) {
+      const [repo, setRepo] = useState(config?.repo ?? '')
+      const [branch, setBranch] = useState(config?.branch ?? '')
+      const [dir, setDir] = useState(config?.dir ?? 'notes')
+      const [username, setUsername] = useState(config?.username ?? '')
+      const [password, setPassword] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [checked, setChecked] = useState(false)
+      const [result, setResult] = useState(undefined)
+      const cardRef = useRef(null)
+
+      useEffect(() => {
+        const card = cardRef.current
+        const first = card === null ? null : card.querySelector('input')
+        if (first !== null) first.focus({ preventScroll: true })
+      }, [])
+
+      useEffect(() => {
+        const onKey = (event) => {
+          if (event.key !== 'Escape') return
+          event.stopPropagation()
+          onClose()
+        }
+        window.addEventListener('keydown', onKey, true)
+        return () => { window.removeEventListener('keydown', onKey, true) }
+      }, [])
+
+      const target = () => ({ repo: repo.trim(), branch: branch.trim(), dir: dir.trim() === '' ? 'notes' : dir.trim(), username: username.trim() })
+
+      const runTest = async () => {
+        if (repo.trim() === '' || busy) return
+        setBusy(true)
+        setResult({ kind: 'busy', text: t('gitTesting') })
+        try {
+          const answer = await callGit({ action: 'test', repo: repo.trim(), username: username.trim(), password })
+          if (answer !== null && typeof answer === 'object' && answer.ok === true) {
+            const value = answer.value ?? {}
+            setChecked(true)
+            setResult({
+              kind: 'ok',
+              text: value.kind === 'local'
+                ? t('gitTestLocal', { branch: value.branch === '' ? '—' : value.branch })
+                : t('gitTestRemote', { n: (value.branches ?? []).length }),
+            })
+          } else {
+            setChecked(false)
+            setResult({ kind: 'error', text: String(answer?.error?.message ?? t('gitTestFailed')) })
+          }
+        } catch (error) {
+          setChecked(false)
+          setResult({ kind: 'error', text: error instanceof Error ? error.message : String(error) })
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const save = async () => {
+        if (repo.trim() === '' || busy) return
+        setBusy(true)
+        try {
+          const answer = await callGit({
+            action: 'save',
+            repo: repo.trim(),
+            username: username.trim(),
+            password,
+          })
+          if (answer !== null && typeof answer === 'object' && answer.ok === false) {
+            setResult({ kind: 'error', text: String(answer?.error?.message ?? t('gitFailed')) })
+            setBusy(false)
+            return
+          }
+          onSave(target())
+        } catch (error) {
+          setResult({ kind: 'error', text: error instanceof Error ? error.message : String(error) })
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const remove = async () => {
+        setBusy(true)
+        try {
+          await callGit({ action: 'forget', repo: repo.trim() })
+        } catch {
+          // Removing the setting is local; a failed credential cleanup is not fatal.
+        } finally {
+          setBusy(false)
+          onClear()
+        }
+      }
+
+      const invalidate = () => {
+        if (checked) setChecked(false)
+        if (result !== undefined && result.kind === 'ok') setResult(undefined)
+      }
+
+      return h('div', {
+        className: 'dsh-notes-modal',
+        role: 'presentation',
+        onMouseDown: (event) => {
+          if (event.target === event.currentTarget) onClose()
+        },
+      },
+      h('div', {
+        ref: cardRef,
+        className: 'dsh-notes-modal-card',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': t('gitTitle'),
+      },
+      h('div', { className: 'dsh-notes-modal-head' },
+        h('span', { className: 'dsh-notes-modal-title' }, t('gitTitle')),
+        h('button', {
+          type: 'button',
+          className: 'dsh-notes-iconbtn',
+          'aria-label': t('cancel'),
+          title: t('cancel'),
+          onClick: onClose,
+        }, h('span', { className: 'dsh-notes-modal-close' }, '×'))),
+
+      h('label', { className: 'dsh-notes-git-field' },
+        h('span', null, t('gitRepo')),
+        h('input', {
+          className: 'dsh-notes-git-input',
+          value: repo,
+          placeholder: t('gitRepoPlaceholder'),
+          'aria-label': t('gitRepo'),
+          spellCheck: false,
+          onChange: (event) => { setRepo(event.target.value); invalidate() },
+        })),
+
+      h('div', { className: 'dsh-notes-git-row' },
+        h('label', { className: 'dsh-notes-git-field' },
+          h('span', null, t('gitBranch')),
+          h('input', {
+            className: 'dsh-notes-git-input',
+            value: branch,
+            placeholder: t('gitBranchPlaceholder'),
+            'aria-label': t('gitBranch'),
+            spellCheck: false,
+            onChange: (event) => { setBranch(event.target.value); invalidate() },
+          })),
+        h('label', { className: 'dsh-notes-git-field' },
+          h('span', null, t('gitDir')),
+          h('input', {
+            className: 'dsh-notes-git-input',
+            value: dir,
+            placeholder: 'notes',
+            'aria-label': t('gitDir'),
+            spellCheck: false,
+            onChange: (event) => { setDir(event.target.value); invalidate() },
+          }))),
+
+      h('div', { className: 'dsh-notes-git-row' },
+        h('label', { className: 'dsh-notes-git-field' },
+          h('span', null, t('gitUser')),
+          h('input', {
+            className: 'dsh-notes-git-input',
+            value: username,
+            placeholder: t('gitUserPlaceholder'),
+            'aria-label': t('gitUser'),
+            spellCheck: false,
+            autoComplete: 'off',
+            onChange: (event) => { setUsername(event.target.value); invalidate() },
+          })),
+        h('label', { className: 'dsh-notes-git-field' },
+          h('span', null, t('gitPassword')),
+          h('input', {
+            className: 'dsh-notes-git-input',
+            type: 'password',
+            value: password,
+            placeholder: t('gitPasswordPlaceholder'),
+            'aria-label': t('gitPassword'),
+            spellCheck: false,
+            autoComplete: 'off',
+            onChange: (event) => { setPassword(event.target.value); invalidate() },
+          }))),
+
+      h('span', { className: 'dsh-notes-git-hint' }, t('gitAuthHint')),
+
+      result === undefined
+        ? null
+        : h('span', {
+          className: 'dsh-notes-git-status',
+          'data-kind': result.kind,
+          role: result.kind === 'error' ? 'alert' : 'status',
+        }, result.text),
+
+      h('div', { className: 'dsh-notes-modal-actions' },
+        h('button', {
+          type: 'button',
+          className: 'dsh-notes-btn',
+          disabled: repo.trim() === '' || busy,
+          onClick: () => { void runTest() },
+        }, busy ? t('gitTesting') : t('gitTest')),
+        h('span', { className: 'dsh-notes-panel-spacer' }),
+        config === undefined
+          ? null
+          : h('button', {
+            type: 'button',
+            className: 'dsh-notes-btn',
+            'data-danger': 'true',
+            disabled: busy,
+            onClick: () => { void remove() },
+          }, t('gitRemove')),
+        h('button', { type: 'button', className: 'dsh-notes-btn', onClick: onClose }, t('cancel')),
+        h('button', {
+          type: 'button',
+          className: 'dsh-notes-btn',
+          'data-primary': 'true',
+          // Saving follows a passing test, so a typo cannot silently become the
+          // repository that every later sync pushes to.
+          disabled: repo.trim() === '' || busy || !checked,
+          title: checked ? t('save') : t('gitNeedTest'),
+          onClick: () => { void save() },
+        }, t('save')))))
     }
 
     // ------------------------------------------------------------ rich surface
@@ -2339,11 +2490,16 @@ window.__ModuleLoader__.load({
           })
           : h(NoteSource, { t, key: `${openId}/source`, body: note.body, onChange: changeBody })
 
-      const foot = h('div', { className: 'dsh-notes-page-foot' },
-        h('span', { className: 'dsh-notes-foot-text' },
-          storageDegraded ? t('memoryOnly') : t('savedHint')),
-        h('span', { className: 'dsh-notes-sr', 'aria-live': 'polite' },
-          armedDelete === 0 ? '' : t('confirmDeleteNote', { title })))
+      // The footer only speaks up when storage is refusing writes; the quiet
+      // "saved automatically" line was noise under a note that saves itself.
+      const foot = storageDegraded
+        ? h('div', { className: 'dsh-notes-page-foot' },
+          h('span', { className: 'dsh-notes-foot-text' }, t('memoryOnly')),
+          h('span', { className: 'dsh-notes-sr', 'aria-live': 'polite' },
+            armedDelete === 0 ? '' : t('confirmDeleteNote', { title })))
+        : h('div', { className: 'dsh-notes-page-foot' },
+          h('span', { className: 'dsh-notes-sr', 'aria-live': 'polite' },
+            armedDelete === 0 ? '' : t('confirmDeleteNote', { title })))
 
       return h('div', { className: 'dsh-notes-page', 'data-dsh-note-page': '' },
         h('style', null, CSS), head,
@@ -2742,22 +2898,34 @@ window.__ModuleLoader__.load({
             untitled: 'Untitled note',
             emptyTitle: 'No notes yet',
             memoryOnly: 'Page only — reload loses changes',
-            savedHint: 'Saved automatically in this browser',
             placeholder: 'Write Markdown here…',
             editorLabel: 'Note content',
             save: 'Save',
             cancel: 'Cancel',
             gitTitle: 'Git repository',
+            gitSetUp: 'Set up a Git repository',
             gitRepo: 'Repository',
             gitRepoPlaceholder: 'Path or clone URL',
             gitBranch: 'Branch',
             gitBranchPlaceholder: 'Current branch',
             gitDir: 'Notes folder',
+            gitUser: 'Username',
+            gitUserPlaceholder: 'Optional',
+            gitPassword: 'Password or token',
+            gitPasswordPlaceholder: 'Only when required',
+            gitAuthHint: 'An HTTPS password or token is kept on this machine, outside the browser; an SSH URL uses your SSH keys instead.',
+            gitTest: 'Test connection',
+            gitTesting: 'Testing…',
+            gitTestLocal: 'Works: a Git work tree on {branch}',
+            gitTestRemote: 'Works: {n} branches reachable',
+            gitTestFailed: 'The test failed',
+            gitNeedTest: 'Test the connection before saving',
             gitSync: 'Commit and push',
+            gitSyncHint: 'Pull, write every note, commit, push',
             gitSyncing: 'Syncing…',
             gitSynced: 'Pushed {n} files · {sha}',
             gitFailed: 'The sync failed',
-            gitEdit: 'Edit the repository',
+            gitEdit: 'Repository settings',
             gitRemove: 'Remove this repository',
             gitCommitMessage: 'notes: sync {date}',
           }),
@@ -2820,22 +2988,34 @@ window.__ModuleLoader__.load({
             untitled: '未命名笔记',
             emptyTitle: '还没有笔记',
             memoryOnly: '仅本页保存，刷新会丢失',
-            savedHint: '自动保存在本机浏览器',
             placeholder: '在这里写 Markdown…',
             editorLabel: '笔记内容',
             save: '保存',
             cancel: '取消',
             gitTitle: 'Git 仓库',
+            gitSetUp: '设置 Git 仓库',
             gitRepo: '仓库',
             gitRepoPlaceholder: '本地路径或克隆地址',
             gitBranch: '分支',
             gitBranchPlaceholder: '当前分支',
             gitDir: '笔记目录',
+            gitUser: '用户名',
+            gitUserPlaceholder: '可留空',
+            gitPassword: '密码 / 令牌',
+            gitPasswordPlaceholder: '需要时才填',
+            gitAuthHint: 'HTTPS 的密码或令牌保存在这台机器上（不进浏览器）；SSH 地址则使用你的 SSH 密钥。',
+            gitTest: '测试连接',
+            gitTesting: '测试中…',
+            gitTestLocal: '可用：{branch} 分支的 Git 仓库',
+            gitTestRemote: '可用：能访问到 {n} 个分支',
+            gitTestFailed: '测试失败',
+            gitNeedTest: '请先测试连接再保存',
             gitSync: '提交推送',
+            gitSyncHint: '拉取、写入全部笔记、提交、推送',
             gitSyncing: '同步中…',
             gitSynced: '已推送 {n} 个文件 · {sha}',
             gitFailed: '同步失败',
-            gitEdit: '修改仓库设置',
+            gitEdit: '仓库设置',
             gitRemove: '移除这个仓库',
             gitCommitMessage: 'notes: sync {date}',
           }),

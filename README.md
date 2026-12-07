@@ -32,21 +32,25 @@ Selecting across paragraphs, deleting a range, merging paragraphs with Backspace
 
 Under the tree sits the **Git repository** setting:
 
-1. The first time it is an empty form with three fields (the last two may be left blank):
+1. Under the tree there is **one button**. Before a repository is set it reads **Git repository** and opens the settings dialog; afterwards it reads **Commit and push**.
+2. The dialog asks for:
    - **Repository**: an absolute path to a local Git repository, or a clone URL (`https://…`, `git@…`).
-   - **Branch**: blank means the repository's current branch.
-   - **Notes folder**: the subdirectory the notes are written into, `notes` by default.
-2. Saving collapses the form into one **Commit and push** button. Pressing it runs, in order:
+   - **Branch** (optional): blank means the repository's current branch.
+   - **Notes folder** (optional): the subdirectory the notes are written into, `notes` by default.
+   - **Username / password or token** (optional): only an HTTPS private repository needs them; an SSH URL uses your keys.
+3. Press **Test connection** first: a local path is checked for being a Git work tree and for its current branch; a remote URL runs `git ls-remote` and reports how many branches it can reach. **Save stays disabled until the test passes**, so a typo cannot become the repository every later sync pushes to.
+4. Once saved the button becomes **Commit and push**, which runs, in order:
    - `git pull --ff-only` (skipped, not failed, when the branch has no upstream);
    - every note is written as `<folder>/<subfolder>/<title>.md`; files this plugin wrote last time that no longer match a note are deleted;
    - `git add` + `git commit` (nothing to commit is a success);
    - `git push` (the first push sets the upstream).
-3. The status line reports `Pushed N files · <sha>`, or the exact reason it failed (`git pull failed: …`). `···` reopens the setting; **Remove this repository** clears it.
+5. The line under the button reports `Pushed N files · <sha>`, or the exact reason it failed. Clicking the repository line reopens the dialog, which also holds **Remove this repository**.
 
 Facts worth knowing:
 
 - With a **clone URL**, the repository is cloned into `$DSH_HOME/notes-git/<name>` (`~/.dsh/notes-git/<name>` when `DSH_HOME` is unset) and reused afterwards.
-- `git` must be on the host's `PATH`; otherwise the status line says it was not found.
+- **The password never stays in the browser**: it crosses one request, and the host writes it into `$DSH_HOME/notes-git/.credentials` (the `git credential-store` format, created with mode 0600). Every git call reads it through `credential.helper`, and the field never shows a saved value. A test writes a temporary file and deletes it immediately, so a failed test leaves no credential behind.
+- `git` must be on the host's `PATH`; the test says so when it is missing.
 - The mirror is **one-way**: hand edits inside the repository are overwritten on the next sync, and nothing is imported back.
 - The plugin's own manifest, `notes/.dsh-notes-manifest.json`, is added to the repository's `.git/info/exclude` — a local ignore, so no `.gitignore` in the repository is edited and the file is never committed.
 - Commits use the repository's `user.name` / `user.email`; when they are unset, `DSH Notes <dsh-notes@localhost>` is supplied for that one commit instead of changing any configuration.
@@ -54,7 +58,7 @@ Facts worth knowing:
 
 ## Where the data lives
 
-Only in **this browser's localStorage**: `dsh-notes/v2`, holding `{ version, folders, notes }` — both are flat arrays, and `parentId` / `folderId` carry the hierarchy. Display state (which note is open, which folders are folded, live or source) lives in `dsh-notes/ui/v2`; the Git repository setting lives in `dsh-notes/git/v1`.
+Only in **this browser's localStorage**: `dsh-notes/v2`, holding `{ version, folders, notes }` — both are flat arrays, and `parentId` / `folderId` carry the hierarchy. Display state (which note is open, which folders are folded, live or source) lives in `dsh-notes/ui/v2`; the Git setting (repository, branch, folder, username) lives in `dsh-notes/git/v1` — **never the password**.
 
 **Notes are no longer grouped per Workspace**: every Workspace in this browser shares one notebook, and folders classify it.
 
@@ -76,6 +80,8 @@ Nothing is sent to the model and nothing is written to Workspace files; notes on
 - Moves in the tree are cycle-checked: a folder cannot be dropped into itself or into one of its descendants.
 - **Fullscreen** goes through the Sidebar controller's `toggleFullscreen`, the same action the panel's presentation button records, so the columns, the presentation, and the saved layout move together. The page asks once, only while its tab is visible, so a deliberate retreat to the pushed column is never overridden.
 - **Git runs in the Host half** (`index.js`, `node:child_process` calling `git`); the page calls the same handler with `ctx.connection.rpc.call('/notes-git', 'git', …)`, on a channel of the plugin's own, which only this machine's authenticated owner peer can reach. Every path is checked to stay inside the notes directory, and a `..` segment is refused rather than repaired.
+- **The credential crosses one request**: a test writes `.credentials.test-<pid>` in the plugin's storage, runs `ls-remote`, and deletes it; saving keeps `.credentials` instead. Both calls start with `-c credential.helper=` to drop any ambient helper and then `-c credential.helper=store --file="…"` for the plugin's own file, so the password never reaches a command line or a repository's config. The path is quoted because a home directory can contain spaces.
+- **The page footer no longer says "saved automatically"**; it only speaks up when the browser refuses a write, with "page only — reload loses changes".
 - **The manifest stays out of history**: its location comes from `git rev-parse --git-path info/exclude`, so the plugin adds one line to a local ignore file and never edits a tracked `.gitignore`.
 
 ## Layout

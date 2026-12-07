@@ -3,13 +3,13 @@
  *
  * The notes themselves live in the browser's localStorage, so this half renders
  * nothing. It exists for the one operation the page cannot do itself: writing
- * the notes into a Git repository. The page calls the `notes/git` endpoint on
- * the shared `/api` channel; this module validates the request, mirrors the
- * note tree into files under the repository, and runs pull / add / commit /
- * push with `git` as a child process.
+ * the notes into a Git repository — and testing that repository before saving
+ * it. The page reaches these operations on this plugin's own RPC channel; only
+ * this machine's authenticated browser session can call it.
  *
- * The endpoint is reachable only through `ctx.connection`, which admits owner
- * browsers only, so the browser session that wrote the notes is the caller.
+ * Credentials never travel back to the page after they are saved: an HTTPS
+ * password or token is kept in a `git credential-store` file beside the cloned
+ * repositories, and every git call reads it through `credential.helper`.
  */
 import { execFile } from 'node:child_process'
 import { access, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
@@ -18,12 +18,12 @@ import path from 'node:path'
 
 /**
  * The plugin's own RPC channel. The shared `/api` channel accepts exactly one
- * interceptor and the API gateway owns it, so this plugin serves its endpoint
+ * interceptor and the API gateway owns it, so this plugin serves its endpoints
  * from a channel of its own.
  */
 const CHANNEL = '/notes-git'
 
-/** The endpoint name inside that channel. */
+/** Endpoints on that channel. */
 const ENDPOINT = 'git'
 
 /** Written beside the notes so files this plugin stopped producing are removed. */
@@ -38,16 +38,25 @@ const GIT_TIMEOUT_MS = 120000
  * Run one git command and settle with its outcome instead of throwing.
  * @param args - arguments after the executable.
  * @param cwd - working directory, or undefined for the process default.
+ * @param options - `input` for stdin and `credentials` to read a store file.
  * @returns exit code, stdout, and stderr; a missing git is reported as code 127.
  */
-function git(args, cwd) {
+function git(args, cwd, options = {}) {
+  const prefix = options.credentials === undefined
+    ? []
+    : [
+      // Clear any ambient helper, then read only this plugin's store file. The
+      // path is quoted because a home directory may contain spaces.
+      '-c', 'credential.helper=',
+      '-c', `credential.helper=store --file="${options.credentials}"`,
+    ]
   return new Promise((resolve) => {
-    execFile('git', args, {
+    const child = execFile('git', [...prefix, ...args], {
       cwd,
       timeout: GIT_TIMEOUT_MS,
       windowsHide: true,
       maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: 'echo' },
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
     }, (error, stdout, stderr) => {
       const code = error === null || error === undefined
         ? 0
@@ -63,10 +72,13 @@ function git(args, cwd) {
         missing: error?.code === 'ENOENT',
       })
     })
+    if (options.input !== undefined && child.stdin !== null) {
+      child.stdin.end(options.input)
+    }
   })
 }
 
-/** The last meaningful line of a git failure, for the button's message. */
+/** The last meaningful line of a git failure, for the dialog's message. */
 function reason(result) {
   const text = result.stderr !== '' ? result.stderr : result.stdout
   const lines = text.split('\n').filter((line) => line.trim() !== '')
@@ -99,16 +111,35 @@ function isRemote(repo) {
   return /^(https?:\/\/|ssh:\/\/|git:\/\/|git@|github:|gitlab:)/i.test(repo)
 }
 
-/** Where a cloned repository is kept: beside the DSH home, not in the Workspace. */
-function cloneRoot() {
+/** A URL that asks for a username and password. */
+function isHttp(repo) {
+  return /^https?:\/\//i.test(repo)
+}
+
+/** Where cloned repositories and their credential file are kept. */
+function storageRoot() {
   const home = process.env.DSH_HOME !== undefined && process.env.DSH_HOME !== ''
     ? process.env.DSH_HOME
     : path.join(os.homedir(), '.dsh')
   return path.join(home, 'notes-git')
 }
 
+/** The credential store this plugin owns; never inside a repository. */
+function credentialsFile() {
+  return path.join(storageRoot(), '.credentials')
+}
+
 function slugOf(repo) {
   return segment(repo.replace(/\.git$/i, '').split(/[/:]/).filter(Boolean).pop() ?? 'notes', 'notes')
+}
+
+/** host of an http(s) URL, or an empty string. */
+function hostOf(repo) {
+  try {
+    return new URL(repo).host
+  } catch {
+    return ''
+  }
 }
 
 async function exists(target) {
@@ -121,6 +152,44 @@ async function exists(target) {
 }
 
 /**
+ * Replace the stored HTTPS credential. A password with no username still needs
+ * a name for the URL form, so `git` is used as the placeholder account.
+ * @param repo - the URL the credential belongs to.
+ * @param username - account name, possibly empty.
+ * @param password - token or password; an empty value removes the entry.
+ */
+async function storeCredential(repo, username, password) {
+  const file = credentialsFile()
+  await mkdir(storageRoot(), { recursive: true })
+  const host = hostOf(repo)
+  const previous = (await exists(file)) ? await readFile(file, 'utf8') : ''
+  // Keep entries for other hosts so switching repositories does not forget them.
+  const kept = previous
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && host !== '' && !line.includes(`@${host}`))
+  if (password !== '') {
+    const user = username === '' ? 'git' : username
+    kept.push(`https://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}`)
+  }
+  if (kept.length === 0) {
+    await rm(file, { force: true })
+    return
+  }
+  await writeFile(file, `${kept.join('\n')}\n`, { encoding: 'utf8', mode: 0o600 })
+}
+
+/** Whether a credential is stored for this URL's host. */
+async function hasCredential(repo) {
+  const file = credentialsFile()
+  if (!(await exists(file))) return false
+  const host = hostOf(repo)
+  if (host === '') return false
+  const text = await readFile(file, 'utf8').catch(() => '')
+  return text.split('\n').some((line) => line.includes(`@${host}`))
+}
+
+/**
  * Resolve the configured repository to a work tree, cloning a URL when needed.
  * @param repo - local path or clone URL.
  * @returns the work tree root, or a failure result.
@@ -130,12 +199,13 @@ async function resolveRepo(repo) {
     return failure('No repository is configured.', 'notes/git-unconfigured')
   }
   const value = repo.trim()
+  const credentials = (await hasCredential(value)) ? credentialsFile() : undefined
   let root
   if (isRemote(value)) {
-    root = path.join(cloneRoot(), slugOf(value))
+    root = path.join(storageRoot(), slugOf(value))
     if (!(await exists(path.join(root, '.git')))) {
-      await mkdir(cloneRoot(), { recursive: true })
-      const clone = await git(['clone', value, root])
+      await mkdir(storageRoot(), { recursive: true })
+      const clone = await git(['clone', value, root], undefined, { credentials })
       if (clone.code !== 0) {
         if (clone.missing) return failure('The git executable was not found on PATH.', 'notes/git-missing')
         return failure(`git clone failed: ${reason(clone)}`, 'notes/git-clone')
@@ -151,7 +221,7 @@ async function resolveRepo(repo) {
     }
   }
   const top = await git(['rev-parse', '--show-toplevel'], root)
-  return { ok: true, value: top.code === 0 && top.stdout !== '' ? top.stdout : root }
+  return { ok: true, value: { root: top.code === 0 && top.stdout !== '' ? top.stdout : root, credentials } }
 }
 
 /** Current branch, or an empty string on a detached HEAD. */
@@ -217,7 +287,6 @@ async function writeNotes(base, files) {
       } catch {
         break
       }
-      cursor = path.dirname(cursor)
     }
   }
   await writeFile(path.join(base, MANIFEST), `${JSON.stringify({ version: 1, files: written }, null, 2)}\n`, 'utf8')
@@ -244,12 +313,12 @@ async function excludeManifest(root) {
 }
 
 /** Pull when the branch has an upstream; a repository without one is left alone. */
-async function pull(root, branch) {
+async function pull(root, branch, credentials) {
   const upstream = await git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], root)
   if (upstream.code !== 0) {
     return { ok: true, value: 'skipped: no upstream' }
   }
-  const result = await git(branch === '' ? ['pull', '--ff-only'] : ['pull', '--ff-only', 'origin', branch], root)
+  const result = await git(branch === '' ? ['pull', '--ff-only'] : ['pull', '--ff-only', 'origin', branch], root, { credentials })
   if (result.code !== 0) return failure(`git pull failed: ${reason(result)}`, 'notes/git-pull')
   return { ok: true, value: result.stdout === '' ? 'up to date' : result.stdout.split('\n')[0] }
 }
@@ -274,37 +343,97 @@ async function commit(root, relative, message) {
 }
 
 /** Push, setting the upstream on the first push of a branch. */
-async function push(root, branch) {
+async function push(root, branch, credentials) {
   const upstream = await git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], root)
   const result = upstream.code === 0
-    ? await git(['push'], root)
+    ? await git(['push'], root, { credentials })
     : branch === ''
-      ? await git(['push'], root)
-      : await git(['push', '-u', 'origin', branch], root)
+      ? await git(['push'], root, { credentials })
+      : await git(['push', '-u', 'origin', branch], root, { credentials })
   if (result.code !== 0) return failure(`git push failed: ${reason(result)}`, 'notes/git-push')
   return { ok: true, value: result.stdout === '' ? 'pushed' : result.stdout.split('\n')[0] }
 }
 
 /**
- * Report whether the configured repository is usable, without writing anything.
- * @param repo - configured path or URL.
- * @returns the work tree, its branch, and whether it has an upstream.
+ * Verify a repository without writing anything into it: a path must be a work
+ * tree, a URL must answer `ls-remote`. A password supplied here is tried through
+ * a throwaway credential file, so a failed test leaves no credential behind.
+ * @param payload - repository, username, and an optional password to try.
  */
-async function check(repo) {
-  const resolved = await resolveRepo(repo)
-  if (resolved.ok !== true) return resolved
-  const root = resolved.value
-  const branch = await currentBranch(root)
-  const upstream = await git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], root)
-  return {
-    ok: true,
-    value: {
-      root,
-      branch,
-      remote: upstream.code === 0 ? upstream.stdout : '',
-      cloned: isRemote(String(repo ?? '').trim()),
-    },
+async function test(payload) {
+  const repo = typeof payload.repo === 'string' ? payload.repo.trim() : ''
+  if (repo === '') return failure('Enter the repository first.', 'notes/git-unconfigured')
+
+  let credentials
+  let temporary
+  if (isHttp(repo) && typeof payload.password === 'string' && payload.password !== '') {
+    temporary = path.join(storageRoot(), `.credentials.test-${process.pid}`)
+    await mkdir(storageRoot(), { recursive: true })
+    const user = String(payload.username ?? '') === '' ? 'git' : String(payload.username)
+    await writeFile(temporary, `https://${encodeURIComponent(user)}:${encodeURIComponent(payload.password)}@${hostOf(repo)}\n`, { encoding: 'utf8', mode: 0o600 })
+    credentials = temporary
+  } else if (await hasCredential(repo)) {
+    credentials = credentialsFile()
   }
+
+  try {
+    if (!isRemote(repo)) {
+      const root = path.resolve(repo)
+      if (!(await exists(root))) return failure(`The path does not exist: ${root}`, 'notes/git-missing-repo')
+      const inside = await git(['rev-parse', '--is-inside-work-tree'], root)
+      if (inside.missing) return failure('The git executable was not found on PATH.', 'notes/git-missing')
+      if (inside.code !== 0 || inside.stdout !== 'true') return failure(`Not a Git work tree: ${root}`, 'notes/git-not-repo')
+      const branch = await currentBranch(root)
+      const upstream = await git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], root)
+      return {
+        ok: true,
+        value: {
+          kind: 'local',
+          auth: 'local',
+          root,
+          branch,
+          remote: upstream.code === 0 ? upstream.stdout : '',
+          branches: branch === '' ? [] : [branch],
+        },
+      }
+    }
+
+    const heads = await git(['ls-remote', '--heads', repo], undefined, { credentials })
+    if (heads.code !== 0) {
+      if (heads.missing) return failure('The git executable was not found on PATH.', 'notes/git-missing')
+      return failure(`Cannot reach the repository: ${reason(heads)}`, 'notes/git-unreachable')
+    }
+    const branches = heads.stdout
+      .split('\n')
+      .map((line) => line.split('\trefs/heads/')[1])
+      .filter((name) => typeof name === 'string' && name !== '')
+      .slice(0, 50)
+    return {
+      ok: true,
+      value: {
+        kind: 'remote',
+        auth: isHttp(repo) ? (credentials === undefined ? 'none' : 'credential') : 'ssh',
+        clone: path.join(storageRoot(), slugOf(repo)),
+        branches,
+      },
+    }
+  } finally {
+    if (temporary !== undefined) await rm(temporary, { force: true })
+  }
+}
+
+/**
+ * Persist the credential for a repository, or drop it when the password is empty.
+ * @param payload - repository, username, and password.
+ */
+async function save(payload) {
+  const repo = typeof payload.repo === 'string' ? payload.repo.trim() : ''
+  if (repo === '') return failure('Enter the repository first.', 'notes/git-unconfigured')
+  if (!isHttp(repo)) {
+    return { ok: true, value: { stored: false, reason: 'not-https' } }
+  }
+  await storeCredential(repo, String(payload.username ?? ''), String(payload.password ?? ''))
+  return { ok: true, value: { stored: String(payload.password ?? '') !== '' } }
 }
 
 /**
@@ -315,7 +444,7 @@ async function check(repo) {
 async function sync(payload) {
   const resolved = await resolveRepo(payload.repo)
   if (resolved.ok !== true) return resolved
-  const root = resolved.value
+  const { root, credentials } = resolved.value
   const requested = typeof payload.branch === 'string' ? payload.branch.trim() : ''
   const branch = requested === '' ? await currentBranch(root) : requested
   const directory = segment(payload.dir ?? 'notes', 'notes')
@@ -326,9 +455,9 @@ async function sync(payload) {
 
   const steps = []
   if (requested !== '' && requested !== (await currentBranch(root))) {
-    const switched = await git(['checkout', requested], root)
+    const switched = await git(['checkout', requested], root, { credentials })
     if (switched.code !== 0) {
-      const created = await git(['checkout', '-b', requested], root)
+      const created = await git(['checkout', '-b', requested], root, { credentials })
       if (created.code !== 0) return failure(`git checkout ${requested} failed: ${reason(created)}`, 'notes/git-branch')
     }
     steps.push(`branch ${requested}`)
@@ -336,7 +465,7 @@ async function sync(payload) {
 
   await mkdir(base, { recursive: true })
   await excludeManifest(root)
-  const pulled = await pull(root, branch)
+  const pulled = await pull(root, branch, credentials)
   if (pulled.ok !== true) return pulled
   steps.push(`pull: ${pulled.value}`)
 
@@ -351,7 +480,7 @@ async function sync(payload) {
   if (committed.ok !== true) return committed
   steps.push(committed.value.committed ? `commit ${committed.value.sha}` : 'commit: nothing to commit')
 
-  const pushed = await push(root, branch)
+  const pushed = await push(root, branch, credentials)
   if (pushed.ok !== true) return pushed
   steps.push(`push: ${pushed.value}`)
 
@@ -369,13 +498,35 @@ async function sync(payload) {
   }
 }
 
+/** Report what is already configured on this machine. */
+async function status(payload) {
+  const repo = typeof payload.repo === 'string' ? payload.repo.trim() : ''
+  const file = credentialsFile()
+  return {
+    ok: true,
+    value: {
+      hasCredential: repo === '' ? await exists(file) : await hasCredential(repo),
+      storage: storageRoot(),
+      hasGit: (await git(['--version'])).code === 0,
+    },
+  }
+}
+
 /** Dispatch one request from the page. */
 async function dispatch(payload) {
   if (payload === null || typeof payload !== 'object') {
     return failure('The request had no payload.', 'notes/git-bad-request')
   }
-  if (payload.action === 'check') return check(payload.repo)
+  if (payload.action === 'status') return status(payload)
+  if (payload.action === 'test') return test(payload)
+  if (payload.action === 'save') return save(payload)
   if (payload.action === 'sync') return sync(payload)
+  if (payload.action === 'forget') {
+    // Removing the setting also drops the credential for that host.
+    const repo = typeof payload.repo === 'string' ? payload.repo.trim() : ''
+    await storeCredential(repo, '', '')
+    return { ok: true, value: { forgotten: true } }
+  }
   return failure(`Unknown action: ${String(payload.action)}`, 'notes/git-bad-request')
 }
 

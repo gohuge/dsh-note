@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Markdown notes",
+    "description": "Adds a Notes page to the right Sidebar. Opening a note shows this Workspace's notes on the left (click to switch, current one highlighted, collapsible, + creates one) and one continuous editing surface on the right, like Typora: the caret is placed on open and clicking anywhere lets you write. The stored format is always Markdown — '# ' becomes a heading, '- ' a list, '> ' a quote, **x** bold, and the markers are consumed as you type. Right-clicking the text opens a format menu: bold, italic, inline code, link, headings 1-3, paragraph, bulleted and numbered lists, quote, code block, table, divider, clear formatting; Ctrl/Cmd+B, +I, +K and +` do the same. Tables are standard pipe tables, Tab moves between cells, and column alignment is written as :--- and survives round trips. Selecting, deleting across paragraphs and undo are native. The Live / Source switch shows the whole note as Markdown, and clicking the conversation collapses the Sidebar. Notes are kept per Workspace in this browser's localStorage only: never sent to the model, never written to Workspace files. Turn off the Markdown notes plugin row on the Plugins page to remove the UI; the notes already written stay on this machine.",
+    "detail": "docs/DETAIL.md"
+  }
+}

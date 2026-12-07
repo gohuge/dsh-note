@@ -32,12 +32,12 @@ Selecting across paragraphs, deleting a range, merging paragraphs with Backspace
 
 Under the tree sits the **Git repository** setting:
 
-1. Under the tree there is **one button**. Before a repository is set it reads **Git repository** and opens the settings dialog; afterwards it reads **Commit and push**.
-2. The dialog asks for:
-   - **Repository**: an absolute path to a local Git repository, or a clone URL (`https://…`, `git@…`).
+1. Under the tree there is **one button and one gear**: the gear is always there and opens the settings dialog whenever you want it; the button reads **Git repository** before setup (it opens the same dialog) and **Commit and push** afterwards.
+2. The dialog is a **window-level popup**, not a box inside the 186px tree column, and it spells out how to fill it in:
+   - **Repository**: an HTTPS clone URL (for example `https://github.com/you/notes.git`), or an absolute path to a Git repository already on this machine.
    - **Branch** (optional): blank means the repository's current branch.
    - **Notes folder** (optional): the subdirectory the notes are written into, `notes` by default.
-   - **Username / password or token** (optional): only an HTTPS private repository needs them; an SSH URL uses your keys.
+   - **Username / password or token** (optional): only an HTTPS private repository needs them; an SSH URL (`git@…`) uses your keys, so leave both empty.
 3. Press **Test connection** first: a local path is checked for being a Git work tree and for its current branch; a remote URL runs `git ls-remote` and reports how many branches it can reach. **Save stays disabled until the test passes**, so a typo cannot become the repository every later sync pushes to.
 4. Once saved the button becomes **Commit and push**, which runs, in order:
    - `git pull --ff-only` (skipped, not failed, when the branch has no upstream);
@@ -81,6 +81,8 @@ Nothing is sent to the model and nothing is written to Workspace files; notes on
 - **Fullscreen** goes through the Sidebar controller's `toggleFullscreen`, the same action the panel's presentation button records, so the columns, the presentation, and the saved layout move together. The page asks once, only while its tab is visible, so a deliberate retreat to the pushed column is never overridden.
 - **Git runs in the Host half** (`index.js`, `node:child_process` calling `git`); the page calls the same handler with `ctx.connection.rpc.call('/notes-git', 'git', …)`, on a channel of the plugin's own, which only this machine's authenticated owner peer can reach. Every path is checked to stay inside the notes directory, and a `..` segment is refused rather than repaired.
 - **The credential crosses one request**: a test writes `.credentials.test-<pid>` in the plugin's storage, runs `ls-remote`, and deletes it; saving keeps `.credentials` instead. Both calls start with `-c credential.helper=` to drop any ambient helper and then `-c credential.helper=store --file="…"` for the plugin's own file, so the password never reaches a command line or a repository's config. The path is quoted because a home directory can contain spaces.
+- **The dialog is a `shell.overlay` registration**, which is why it centres over the whole window and sizes to its own content rather than to the Sidebar column. While it is open the outside-click collapse gesture is suspended, so working in the dialog never folds the column behind it.
+- **Colours come only from tokens the theme defines.** A filled button pairs `--dsw-alias-button-contrast-fill` with `--dsw-alias-label-primary-foreground`, which flip together between the light and dark palettes; `--dsw-alias-brand-primary` is *not* used as a fill because in the dark palette it is a near-white accent, which is what once made these buttons white on white.
 - **The page footer no longer says "saved automatically"**; it only speaks up when the browser refuses a write, with "page only — reload loses changes".
 - **The manifest stays out of history**: its location comes from `git rev-parse --git-path info/exclude`, so the plugin adds one line to a local ignore file and never edits a tracked `.gitignore`.
 

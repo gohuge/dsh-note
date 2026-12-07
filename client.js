@@ -843,6 +843,21 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    /** Settings gear: the way into the repository dialog, always visible. */
+    function GearIcon() {
+      return h('svg', {
+        width: 13, height: 13, viewBox: '0 0 14 14', fill: 'none', 'aria-hidden': true,
+        style: { display: 'block', flex: 'none' },
+      },
+      h('circle', { cx: 7, cy: 7, r: 2.1, stroke: 'currentColor', strokeWidth: 1.2 }),
+      h('path', {
+        d: 'M7 1.6v1.5M7 10.9v1.5M1.6 7h1.5M10.9 7h1.5M3.2 3.2l1.1 1.1M9.7 9.7l1.1 1.1M10.8 3.2 9.7 4.3M4.3 9.7 3.2 10.8',
+        stroke: 'currentColor',
+        strokeWidth: 1.2,
+        strokeLinecap: 'round',
+      }))
+    }
+
     /** Directory column toggle: a panel outline with its left column marked. */
     function TreeIcon() {
       return h('svg', {
@@ -868,12 +883,12 @@ window.__ModuleLoader__.load({
 .dsh-notes-panel-spacer{flex:1 1 auto}
 .dsh-notes-btn{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1;white-space:nowrap;cursor:pointer}
 .dsh-notes-btn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dsh-notes-btn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:1px}
+.dsh-notes-btn:focus-visible{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
 .dsh-notes-btn[data-danger="true"]{color:var(--dsw-alias-state-error-primary)}
 .dsh-notes-btn[data-danger="true"]:hover{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}
 .dsh-notes-iconbtn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;flex:none}
 .dsh-notes-iconbtn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dsh-notes-iconbtn:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:1px}
+.dsh-notes-iconbtn:focus-visible{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
 .dsh-notes-tree{flex:none;width:186px;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--dsw-alias-border-l1);position:relative}
 .dsh-notes-tree-head{display:flex;align-items:center;gap:4px;flex:none;padding:6px 6px 4px 10px}
 .dsh-notes-tree-title{min-width:0;font-size:12px;font-weight:600;line-height:1;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -887,8 +902,8 @@ window.__ModuleLoader__.load({
 .dsh-notes-tree-row{display:flex;align-items:center;gap:3px;flex:none;height:26px;padding:0 2px 0 4px;box-sizing:border-box;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1;text-align:left;cursor:pointer;width:100%}
 .dsh-notes-tree-row:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dsh-notes-tree-row[data-active="true"]{background:var(--dsw-alias-interactive-bg-hover-solid,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary);font-weight:600}
-.dsh-notes-tree-row[data-drop="true"]{outline:var(--dsw-focus-ring-width,2px) dashed var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:-2px}
-.dsh-notes-tree-row:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:-2px}
+.dsh-notes-tree-row[data-drop="true"]{outline:2px dashed var(--dsw-alias-border-selected);outline-offset:-2px}
+.dsh-notes-tree-row:focus-visible{outline:2px solid var(--dsw-alias-border-selected);outline-offset:-2px}
 .dsh-notes-tree-caret{flex:none;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;padding:0;border:none;background:transparent;color:inherit;cursor:pointer}
 .dsh-notes-tree-spacer{flex:none;width:14px}
 .dsh-notes-tree-icon{flex:none;display:inline-flex;align-items:center;color:var(--dsw-alias-label-caption)}
@@ -901,41 +916,48 @@ window.__ModuleLoader__.load({
 .dsh-notes-tree-path{display:block;color:var(--dsw-alias-label-caption);font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .dsh-notes-tree-foot{flex:none;display:flex;align-items:center;gap:4px;padding:4px 6px 8px;border-top:1px solid var(--dsw-alias-border-l1)}
 .dsh-notes-git{flex:none;display:flex;flex-direction:column;gap:4px;padding:6px;border-top:1px solid var(--dsw-alias-border-l1)}
-.dsh-notes-git-sync{display:flex;align-items:center;justify-content:center;width:100%;height:26px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-hover-solid));color:var(--dsw-alias-label-on-brand,#fff);font:inherit;font-size:12px;line-height:1;cursor:pointer}
-.dsh-notes-git-sync:hover{filter:brightness(1.06)}
-.dsh-notes-git-sync:disabled{cursor:default;opacity:.6}
-.dsh-notes-git-sync:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:1px}
+.dsh-notes-git-head{display:flex;align-items:center;gap:4px}
+.dsh-notes-git-gear{color:var(--dsw-alias-label-secondary)}
+.dsh-notes-git-sync{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;height:26px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-button-contrast-fill);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:12px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.dsh-notes-git-sync:hover{opacity:.86}
+.dsh-notes-git-sync:disabled{cursor:default;opacity:.55}
+.dsh-notes-git-sync:focus-visible{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
 .dsh-notes-git-target{display:block;width:100%;padding:0;border:none;background:transparent;color:var(--dsw-alias-label-caption);font:inherit;font-size:10px;line-height:1.3;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;cursor:pointer}
 .dsh-notes-git-target:hover{color:var(--dsw-alias-label-secondary);text-decoration:underline}
-.dsh-notes-git-status{font-size:10px;line-height:1.35;color:var(--dsw-alias-label-caption);overflow-wrap:anywhere}
+.dsh-notes-git-status{font-size:10px;line-height:1.35;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dsh-notes-git-status[data-kind="ok"]{color:var(--dsw-alias-label-secondary)}
 .dsh-notes-git-status[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
-.dsh-notes-modal{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:rgba(0,0,0,.42)}
-.dsh-notes-modal-card{display:flex;flex-direction:column;gap:8px;width:100%;max-width:420px;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));box-shadow:0 18px 48px rgba(0,0,0,.36)}
+.dsh-notes-modal{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(0,0,0,.5)}
+.dsh-notes-modal-card{display:flex;flex-direction:column;gap:10px;width:100%;max-width:520px;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:16px 18px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);box-shadow:0 24px 64px rgba(0,0,0,.45)}
 .dsh-notes-modal-head{display:flex;align-items:center;gap:6px}
-.dsh-notes-modal-title{flex:1 1 auto;min-width:0;font-size:13px;font-weight:600;line-height:1.3;color:var(--dsw-alias-label-primary)}
-.dsh-notes-modal-close{font-size:16px;line-height:1}
-.dsh-notes-modal-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
-.dsh-notes-git-field{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 120px;font-size:11px;line-height:1.3;color:var(--dsw-alias-label-caption)}
-.dsh-notes-git-row{display:flex;gap:8px}
-.dsh-notes-git-input{width:100%;box-sizing:border-box;height:26px;padding:0 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
-.dsh-notes-git-input:focus{border-color:var(--dsw-alias-focus-ring-color,var(--dsw-alias-border-l2))}
+.dsh-notes-modal-title{flex:1 1 auto;min-width:0;font-size:14px;font-weight:600;line-height:1.3;color:var(--dsw-alias-label-primary)}
+.dsh-notes-modal-close{font-size:18px;line-height:1}
+.dsh-notes-modal-lead{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
+.dsh-notes-modal-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
+.dsh-notes-git-field{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 150px}
+.dsh-notes-git-label{font-size:11px;line-height:1.3;color:var(--dsw-alias-label-secondary)}
+.dsh-notes-git-row{display:flex;gap:10px}
+.dsh-notes-git-input{width:100%;box-sizing:border-box;height:28px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
+.dsh-notes-git-input::placeholder{color:var(--dsw-alias-label-caption)}
+.dsh-notes-git-input:focus{border-color:var(--dsw-alias-border-selected)}
 .dsh-notes-git-hint{font-size:10px;line-height:1.4;color:var(--dsw-alias-label-caption)}
-.dsh-notes-btn[data-primary="true"]{background:var(--dsw-alias-interactive-bg-hover-solid);color:var(--dsw-alias-label-primary)}
+.dsh-notes-git-steps{padding:8px 10px;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-2)}
+.dsh-notes-git-steps .dsh-notes-git-hint{white-space:pre-line;color:var(--dsw-alias-label-secondary)}
+.dsh-notes-btn[data-primary="true"]{background:var(--dsw-alias-button-contrast-fill);color:var(--dsw-alias-label-primary-foreground)}
 .dsh-notes-btn:disabled{cursor:default;opacity:.5}
 .dsh-notes-rename{flex:1 1 auto;min-width:0;height:20px;padding:0 4px;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
-.dsh-notes-menu{position:absolute;z-index:8;display:flex;flex-direction:column;min-width:184px;padding:4px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));box-shadow:var(--dsw-elevation-panel,0 10px 28px rgba(0,0,0,.28))}
+.dsh-notes-menu{position:absolute;z-index:8;display:flex;flex-direction:column;min-width:184px;padding:4px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));box-shadow:0 10px 28px rgba(0,0,0,.28)}
 .dsh-notes-menu-item{display:flex;align-items:center;gap:10px;width:100%;height:26px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1;text-align:left;cursor:pointer}
 .dsh-notes-menu-item:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dsh-notes-menu-item[data-danger="true"]{color:var(--dsw-alias-state-error-primary)}
 .dsh-notes-menu-item[data-danger="true"]:hover{background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary)}
-.dsh-notes-menu-item:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:-2px}
+.dsh-notes-menu-item:focus-visible{outline:2px solid var(--dsw-alias-border-selected);outline-offset:-2px}
 .dsh-notes-menu-label{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsh-notes-menu-hint{flex:none;color:var(--dsw-alias-label-caption);font-size:11px}
 .dsh-notes-menu-sep{height:1px;margin:4px 6px;background:var(--dsw-alias-border-l1)}
 .dsh-notes-menu-input{width:100%;box-sizing:border-box;height:26px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
-.dsh-notes-menu-input:focus{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary));outline-offset:-1px}
-.dsh-notes-table-tools{position:absolute;z-index:7;display:flex;align-items:center;gap:2px;padding:2px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));box-shadow:var(--dsw-elevation-panel,0 6px 18px rgba(0,0,0,.22))}
+.dsh-notes-menu-input:focus{outline:2px solid var(--dsw-alias-border-selected);outline-offset:-1px}
+.dsh-notes-table-tools{position:absolute;z-index:7;display:flex;align-items:center;gap:2px;padding:2px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));box-shadow:0 6px 18px rgba(0,0,0,.22)}
 .dsh-notes-table-tools .dsh-notes-btn{height:22px;font-size:11px;padding:0 6px}
 .dsh-notes-table-tools .dsh-notes-table-sep{width:1px;height:14px;margin:0 2px;background:var(--dsw-alias-border-l1)}
 .dsh-notes-rich{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 14px 48px;font-size:var(--dsh-content-font-size,14px);line-height:1.75;overflow-wrap:anywhere;outline:none;cursor:text;caret-color:var(--dsw-alias-label-primary)}
@@ -948,7 +970,7 @@ window.__ModuleLoader__.load({
 .dsh-notes-rich :is(th,td):empty{min-height:1.75em}
 .dsh-notes-rich thead tr:first-child th{border-top-width:1px}
 .dsh-notes-rich blockquote{margin:8px 0;padding-left:12px;border-left:2px solid var(--dsw-alias-border-l2)}
-.dsh-notes-rich pre{margin:8px 0;padding:10px 12px;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-markdown-code-block,var(--dsw-alias-bg-layer-2));overflow-x:auto;font-family:var(--dsw-font-markdown-code-block-font-family,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px}
+.dsh-notes-rich pre{margin:8px 0;padding:10px 12px;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-markdown-code-block,var(--dsw-alias-bg-layer-2));overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
 .dsh-notes-rich a{color:var(--dsw-alias-link);text-decoration:none}
 .dsh-notes-rich a:hover{text-decoration:underline}
 .dsh-notes-source{flex:1 1 auto;width:100%;min-height:0;box-sizing:border-box;resize:none;border:none;background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:var(--dsh-content-font-size,14px);line-height:1.75;padding:12px 14px}
@@ -1052,7 +1074,6 @@ window.__ModuleLoader__.load({
       const [armed, setArmed] = useState(undefined)
       const [dropTarget, setDropTarget] = useState(undefined)
       const treeRef = useRef(null)
-      const git = useGitConfig()
 
       const closeMenu = () => {
         setMenu(undefined)
@@ -1383,13 +1404,7 @@ window.__ModuleLoader__.load({
           onClick: () => { onNewNote(null) },
         }, h(PlusIcon, null), h('span', null, t('newNote')))),
 
-      h(GitSection, {
-        t,
-        store,
-        config: git,
-        onSave: (value) => { setGitConfig(value) },
-        onClear: () => { setGitConfig(undefined) },
-      }),
+      h(GitSection, { t, store }),
 
       menu === undefined
         ? null
@@ -1414,13 +1429,37 @@ window.__ModuleLoader__.load({
 
     // --------------------------------------------------------------------- git
 
+    /** The settings dialog is a window-level overlay, so its open state is global. */
+    let gitDialogOpen = false
+    const gitDialogListeners = new Set()
+
+    function gitDialogSnapshot() {
+      return gitDialogOpen
+    }
+
+    function subscribeGitDialog(listener) {
+      gitDialogListeners.add(listener)
+      return () => { gitDialogListeners.delete(listener) }
+    }
+
+    function setGitDialog(open) {
+      if (gitDialogOpen === open) return
+      gitDialogOpen = open
+      for (const listener of gitDialogListeners) listener(open)
+    }
+
+    function useGitDialog() {
+      const [value, setValue] = useState(gitDialogSnapshot)
+      useEffect(() => subscribeGitDialog(setValue), [])
+      return value
+    }
+
     /**
-     * The Git strip under the tree. One button: before a repository is set it
-     * opens the settings dialog, afterwards it pushes. The repository line under
-     * it reopens the dialog, so the dialog is the only place settings live.
+     * The Git strip under the tree: a settings gear that is always there, and one
+     * button that sets the repository up or pushes to it.
      */
-    function GitSection({ t, store, config, onSave, onClear }) {
-      const [open, setOpen] = useState(false)
+    function GitSection({ t, store }) {
+      const config = useGitConfig()
       const [busy, setBusy] = useState(false)
       const [status, setStatus] = useState(undefined)
 
@@ -1459,24 +1498,24 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', { className: 'dsh-notes-git' },
-        h('button', {
-          type: 'button',
-          className: 'dsh-notes-git-sync',
-          disabled: busy,
-          title: config === undefined ? t('gitSetUp') : t('gitSyncHint'),
-          onClick: () => {
-            if (config === undefined) setOpen(true)
-            else void sync()
-          },
-        }, busy ? t('gitSyncing') : config === undefined ? t('gitTitle') : t('gitSync')),
-        config === undefined
-          ? null
-          : h('button', {
+        h('div', { className: 'dsh-notes-git-head' },
+          h('button', {
             type: 'button',
-            className: 'dsh-notes-git-target',
+            className: 'dsh-notes-git-sync',
+            disabled: busy,
+            title: config === undefined ? t('gitSetUp') : t('gitSyncHint'),
+            onClick: () => {
+              if (config === undefined) setGitDialog(true)
+              else void sync()
+            },
+          }, busy ? t('gitSyncing') : config === undefined ? t('gitTitle') : t('gitSync')),
+          h('button', {
+            type: 'button',
+            className: 'dsh-notes-iconbtn dsh-notes-git-gear',
+            'aria-label': t('gitEdit'),
             title: t('gitEdit'),
-            onClick: () => { setOpen(true) },
-          }, config.repo),
+            onClick: () => { setGitDialog(true) },
+          }, h(GearIcon, null))),
         status === undefined
           ? null
           : h('span', {
@@ -1484,20 +1523,33 @@ window.__ModuleLoader__.load({
             'data-kind': status.kind,
             role: status.kind === 'error' ? 'alert' : 'status',
           }, status.text),
-        open
-          ? h(GitDialog, {
-            t,
-            config,
-            onClose: () => { setOpen(false) },
-            onSave: (value) => { onSave(value); setOpen(false); setStatus(undefined) },
-            onClear: () => { onClear(); setOpen(false); setStatus(undefined) },
-          })
-          : null)
+        config === undefined
+          ? null
+          : h('button', {
+            type: 'button',
+            className: 'dsh-notes-git-target',
+            title: t('gitEdit'),
+            onClick: () => { setGitDialog(true) },
+          }, config.repo))
+    }
+
+    /** Window-level host of the settings dialog; renders nothing while it is closed. */
+    function GitDialogOverlay({ t }) {
+      const open = useGitDialog()
+      const config = useGitConfig()
+      if (!open) return null
+      return h(GitDialog, {
+        t,
+        config,
+        onClose: () => { setGitDialog(false) },
+        onSave: (value) => { setGitConfig(value); setGitDialog(false) },
+        onClear: () => { setGitConfig(undefined); setGitDialog(false) },
+      })
     }
 
     /**
      * The settings dialog: repository, branch, notes directory, and an optional
-     * HTTPS account. The connection is tested before saving is allowed, and the
+     * HTTPS account, with a connection test that must pass before saving. The
      * password never leaves the Host once stored.
      */
     function GitDialog({ t, config, onClose, onSave, onClear }) {
@@ -1513,8 +1565,10 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         const card = cardRef.current
-        const first = card === null ? null : card.querySelector('input')
+        if (card === null) return undefined
+        const first = card.querySelector('input')
         if (first !== null) first.focus({ preventScroll: true })
+        return undefined
       }, [])
 
       useEffect(() => {
@@ -1526,8 +1580,6 @@ window.__ModuleLoader__.load({
         window.addEventListener('keydown', onKey, true)
         return () => { window.removeEventListener('keydown', onKey, true) }
       }, [])
-
-      const target = () => ({ repo: repo.trim(), branch: branch.trim(), dir: dir.trim() === '' ? 'notes' : dir.trim(), username: username.trim() })
 
       const runTest = async () => {
         if (repo.trim() === '' || busy) return
@@ -1568,10 +1620,14 @@ window.__ModuleLoader__.load({
           })
           if (answer !== null && typeof answer === 'object' && answer.ok === false) {
             setResult({ kind: 'error', text: String(answer?.error?.message ?? t('gitFailed')) })
-            setBusy(false)
             return
           }
-          onSave(target())
+          onSave({
+            repo: repo.trim(),
+            branch: branch.trim(),
+            dir: dir.trim() === '' ? 'notes' : dir.trim(),
+            username: username.trim(),
+          })
         } catch (error) {
           setResult({ kind: 'error', text: error instanceof Error ? error.message : String(error) })
         } finally {
@@ -1596,9 +1652,17 @@ window.__ModuleLoader__.load({
         if (result !== undefined && result.kind === 'ok') setResult(undefined)
       }
 
+      const field = (label, input, hint) => h('label', { className: 'dsh-notes-git-field' },
+        h('span', { className: 'dsh-notes-git-label' }, label),
+        input,
+        hint === undefined ? null : h('span', { className: 'dsh-notes-git-hint' }, hint))
+
       return h('div', {
         className: 'dsh-notes-modal',
         role: 'presentation',
+        // The collapse gesture ignores anything carrying this marker, so a click
+        // inside the dialog never collapses the column behind it.
+        'data-dsh-note-dialog': '',
         onMouseDown: (event) => {
           if (event.target === event.currentTarget) onClose()
         },
@@ -1620,8 +1684,9 @@ window.__ModuleLoader__.load({
           onClick: onClose,
         }, h('span', { className: 'dsh-notes-modal-close' }, '×'))),
 
-      h('label', { className: 'dsh-notes-git-field' },
-        h('span', null, t('gitRepo')),
+      h('p', { className: 'dsh-notes-modal-lead' }, t('gitIntro')),
+
+      field(t('gitRepo'),
         h('input', {
           className: 'dsh-notes-git-input',
           value: repo,
@@ -1629,11 +1694,11 @@ window.__ModuleLoader__.load({
           'aria-label': t('gitRepo'),
           spellCheck: false,
           onChange: (event) => { setRepo(event.target.value); invalidate() },
-        })),
+        }),
+        t('gitRepoHint')),
 
       h('div', { className: 'dsh-notes-git-row' },
-        h('label', { className: 'dsh-notes-git-field' },
-          h('span', null, t('gitBranch')),
+        field(t('gitBranch'),
           h('input', {
             className: 'dsh-notes-git-input',
             value: branch,
@@ -1642,8 +1707,7 @@ window.__ModuleLoader__.load({
             spellCheck: false,
             onChange: (event) => { setBranch(event.target.value); invalidate() },
           })),
-        h('label', { className: 'dsh-notes-git-field' },
-          h('span', null, t('gitDir')),
+        field(t('gitDir'),
           h('input', {
             className: 'dsh-notes-git-input',
             value: dir,
@@ -1654,8 +1718,7 @@ window.__ModuleLoader__.load({
           }))),
 
       h('div', { className: 'dsh-notes-git-row' },
-        h('label', { className: 'dsh-notes-git-field' },
-          h('span', null, t('gitUser')),
+        field(t('gitUser'),
           h('input', {
             className: 'dsh-notes-git-input',
             value: username,
@@ -1665,8 +1728,7 @@ window.__ModuleLoader__.load({
             autoComplete: 'off',
             onChange: (event) => { setUsername(event.target.value); invalidate() },
           })),
-        h('label', { className: 'dsh-notes-git-field' },
-          h('span', null, t('gitPassword')),
+        field(t('gitPassword'),
           h('input', {
             className: 'dsh-notes-git-input',
             type: 'password',
@@ -1678,7 +1740,8 @@ window.__ModuleLoader__.load({
             onChange: (event) => { setPassword(event.target.value); invalidate() },
           }))),
 
-      h('span', { className: 'dsh-notes-git-hint' }, t('gitAuthHint')),
+      h('div', { className: 'dsh-notes-git-steps' },
+        h('span', { className: 'dsh-notes-git-hint' }, t('gitSteps'))),
 
       result === undefined
         ? null
@@ -2577,6 +2640,7 @@ window.__ModuleLoader__.load({
       if (target.closest('[data-sidebar-right-session]') !== null) return false
       if (target.closest('[data-sidebar-right-expand], [data-sidebar-right-toggle]') !== null) return false
       if (target.closest('[data-side]') !== null) return false
+      if (target.closest('[data-dsh-note-dialog]') !== null) return false
       if (target.closest('[role="menu"], [role="dialog"], [role="listbox"], [role="tooltip"]') !== null) return false
       if (target.closest('[data-shell-overlay]') !== null) return false
       return true
@@ -2905,15 +2969,17 @@ window.__ModuleLoader__.load({
             gitTitle: 'Git repository',
             gitSetUp: 'Set up a Git repository',
             gitRepo: 'Repository',
-            gitRepoPlaceholder: 'Path or clone URL',
+            gitRepoPlaceholder: 'https://github.com/you/notes.git',
+            gitRepoHint: 'An HTTPS clone URL, or an absolute path to a Git repository already on this machine.',
             gitBranch: 'Branch',
             gitBranchPlaceholder: 'Current branch',
             gitDir: 'Notes folder',
             gitUser: 'Username',
-            gitUserPlaceholder: 'Optional',
+            gitUserPlaceholder: 'Your account name',
             gitPassword: 'Password or token',
-            gitPasswordPlaceholder: 'Only when required',
-            gitAuthHint: 'An HTTPS password or token is kept on this machine, outside the browser; an SSH URL uses your SSH keys instead.',
+            gitPasswordPlaceholder: 'Personal access token',
+            gitIntro: 'Every note is written into the repository as Markdown files, so the repository is a mirror you can back up or read elsewhere.',
+            gitSteps: 'How to fill this in\n1. On the repository page choose Code → HTTPS and copy the URL here.\n2. For a private repository, also paste a personal access token (GitHub: Settings → Developer settings → Personal access tokens); the token is stored on this machine, not in the browser.\n3. An SSH URL (git@…) uses your SSH keys; leave the account fields empty.\n4. Press Test connection, then Save.',
             gitTest: 'Test connection',
             gitTesting: 'Testing…',
             gitTestLocal: 'Works: a Git work tree on {branch}',
@@ -2994,16 +3060,18 @@ window.__ModuleLoader__.load({
             cancel: '取消',
             gitTitle: 'Git 仓库',
             gitSetUp: '设置 Git 仓库',
-            gitRepo: '仓库',
-            gitRepoPlaceholder: '本地路径或克隆地址',
+            gitRepo: '仓库地址',
+            gitRepoPlaceholder: 'https://github.com/你的账号/notes.git',
+            gitRepoHint: '填 HTTPS 克隆地址；也可以填本机已有 Git 仓库的绝对路径，例如 E:\\notes。',
             gitBranch: '分支',
             gitBranchPlaceholder: '当前分支',
             gitDir: '笔记目录',
             gitUser: '用户名',
-            gitUserPlaceholder: '可留空',
+            gitUserPlaceholder: '你的账号名',
             gitPassword: '密码 / 令牌',
-            gitPasswordPlaceholder: '需要时才填',
-            gitAuthHint: 'HTTPS 的密码或令牌保存在这台机器上（不进浏览器）；SSH 地址则使用你的 SSH 密钥。',
+            gitPasswordPlaceholder: '个人访问令牌',
+            gitIntro: '每条笔记都会写成仓库里的 Markdown 文件：仓库是笔记的一份镜像，可以备份，也可以用别的工具打开。',
+            gitSteps: '怎么填\n1. 在仓库页面点 Code → HTTPS，把地址复制到上面。\n2. 私有仓库再填个人访问令牌（GitHub：Settings → Developer settings → Personal access tokens）；令牌只保存在这台机器上，不进浏览器。\n3. 如果是 SSH 地址（git@…），用的是你的 SSH 密钥，用户名和令牌留空。\n4. 点「测试连接」，通过后再点「保存」。',
             gitTest: '测试连接',
             gitTesting: '测试中…',
             gitTestLocal: '可用：{branch} 分支的 Git 仓库',
@@ -3098,6 +3166,14 @@ window.__ModuleLoader__.load({
           }, NotesTabTitle)))
         }
 
+        // The settings dialog is a window-level overlay, not a box inside the
+        // 186px tree column: at root scope it can centre over the whole window.
+        guard('git dialog', () => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: 'dsh-notes.git-dialog',
+          locale: NS,
+        }, GitDialogOverlay)))
+
         // Storage lifecycle belongs to the plugin, not to a mounted page: a
         // collapsed column unmounts its bodies, and the last keystrokes still
         // have to reach disk before a reload.
@@ -3110,6 +3186,7 @@ window.__ModuleLoader__.load({
           const onPointerDown = (event) => {
             armedPress = false
             if (event.button !== 0) return
+            if (gitDialogOpen) return
             if (uiState.openId === undefined) return
             if (!notePageIsMounted()) return
             if (!isOutsideSidebar(event.target)) return

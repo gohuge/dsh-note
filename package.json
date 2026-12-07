@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Markdown notes in the right Sidebar: a note panel slides out beside the conversation and pushes it left.",
+  "description": "Markdown notes in the right Sidebar: a notes directory beside one continuous editing surface, saved as Markdown.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -17,7 +17,9 @@
     "locale/*.json",
     "icon.svg",
     "docs",
-    "README.md"
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
   ],
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" },

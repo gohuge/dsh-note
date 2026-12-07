@@ -1,71 +1,77 @@
-# Markdown 笔记（@local/dsh-notes-plugin）
+# Markdown notes for DeepSeek Harness
 
-**一整篇连续编辑面**（和 Typora 一样：全文一个可编辑区域，不是一块一块的独立文本框），内容永远是 Markdown：打 `# ` 变标题、`- ` 变列表、`> ` 变引用、`**x**` 变粗体、`` `x` `` 变行内代码，标记打完就被格式吃掉。
+[English](README.md) | [中文](README.zh.md)
 
-选择、跨段删除、Backspace 合并段落、撤销，全部是浏览器在这个编辑面里的原生行为——因为打字期间我们**从不重渲染它**，只把 DOM 序列化成 Markdown 存起来。
+A notes panel for the DeepSeek Harness (DSH) Web GUI. It lives in the right Sidebar: a directory of the current Workspace's notes on the left, and **one continuous editing surface** on the right — the shape Typora uses, not a stack of independent text boxes.
 
-![左侧会话被挤窄，右侧是连续编辑面的笔记](docs/preview.svg)
+The stored document is always Markdown. Typing `# ` makes a heading, `- ` a list, `> ` a quote, `**x**` bold, `` `x` `` inline code; the markers are consumed as you type and the text underneath stays Markdown.
 
-## 怎么用
+Selecting across paragraphs, deleting a range, merging paragraphs with Backspace and undo are all the browser's own behaviour inside that surface — because nothing re-renders it while you type; the DOM is serialized back to Markdown and stored.
 
-1. 展开右侧栏 → 「笔记」卡片 → 笔记列表 → 点开或新建一条，右侧栏里就是笔记页（会话被挤到左边；右侧栏若原本收起，打开笔记会先展开）。
-2. **笔记页左侧是笔记目录**：列出本工作区的全部笔记，点一条就切换，当前那条高亮；目录顶部「+」新建，底部「笔记列表」回到列表页。目录可以点标题左边的按钮收起/展开，状态会记住。**打开笔记即自动获得光标**（空笔记也一样），直接打字。
-3. **点任意位置**（包括正文下方空白）就能写；`→` 选中、`Shift+方向键`、跨段拖选、`Ctrl/Cmd+A`、`Backspace`/`Delete`、`Ctrl/Cmd+Z` 都是原生行为。
-4. Markdown 标记（输完即转格式）：
-   - 行首 `# `～`###### ` → 标题；`- ` / `* ` / `+ ` → 无序列表；`1. `（或 `1)`）→ 有序列表；`> ` → 引用
-   - `**粗**` → 粗体；`*斜*` → 斜体；`` `代码` `` → 行内代码
-5. 列表里按 `Enter` 自动续下一项；在空列表项按 `Enter` 退出列表（回到普通段落）。
-6. **右键格式菜单**（像 Typora 的右键菜单）：在正文上点右键弹出——粗体、斜体、行内代码、链接、一级/二级/三级标题、正文、无序列表、有序列表、引用、代码块、**表格**、分隔线、清除格式。菜单中的命令作用在当前选区上，执行后自动回到正文。
-   快捷键：`Ctrl/Cmd+B` 粗体、`+I` 斜体、`+K` 链接（弹出输入框，回车确认）、`` +` `` 行内代码。
-7. **表格**：菜单里点「表格」插入一个 2×2 表格，`Tab` / `Shift+Tab` 在单元格之间移动，单元格里可以放粗体、行内代码、链接；在「源码」里则是标准管道表格（`| a | b |`），列对齐用 `:---` / `:---:` / `---:` 表达并可往返保留。
-8. `Esc` 关闭菜单 / 离开编辑面；顶部「实时 / 源码」可切到整篇 Markdown 源码。
-9. 删除（点一次变「确认删除」）后会继续打开下一条笔记；向右箭头收起笔记；点左边会话也会收起。
+![A narrowed conversation on the left, the continuous note surface on the right](docs/preview.svg)
 
-## 数据存在哪
+## Using it
 
-只存在**当前浏览器的 localStorage**：正文 `dsh-notes/v1`（按工作区 id 分组），打开的是哪一篇记在 `dsh-notes/open.v1`（实际键 `dsh-notes/open/v1`）。不发给模型，不写工作区文件，不同步到别的设备。
+1. Expand the right Sidebar → the **Notes** card → the notes list → open or create a note. The Sidebar then shows the note page (the conversation is pushed to the left; if the Sidebar was collapsed, opening a note expands it first).
+2. **The note page's left side is the directory**: every note of this Workspace, click one to switch, the current one is highlighted. `+` at its top creates a note, **All notes** at its bottom returns to the list page. The directory collapses from the button left of the title, and that choice is remembered. **Opening a note places the caret** — including an empty note — so you can start typing immediately.
+3. **Click anywhere** (including the empty space below the text) and write. Arrow keys, `Shift`+arrows, drag selection across paragraphs, `Ctrl/Cmd+A`, `Backspace`/`Delete` and `Ctrl/Cmd+Z` are native.
+4. Markdown markers, converted as you finish typing them:
+   - at the start of a line, `# ` to `###### ` → heading; `- ` / `* ` / `+ ` → bulleted list; `1. ` (or `1)`) → numbered list; `> ` → quote
+   - `**bold**` → bold; `*italic*` → italic; `` `code` `` → inline code
+5. `Enter` inside a list continues it; `Enter` on an empty item ends the list and returns to a paragraph.
+6. **Right-click format menu** (the Typora-style one): bold, italic, inline code, link, heading 1–3, paragraph, bulleted list, numbered list, quote, code block, **table**, divider, clear formatting. A command applies to the current selection and returns you to the text.
+   Shortcuts: `Ctrl/Cmd+B` bold, `+I` italic, `+K` link (opens a field, `Enter` confirms), `` +` `` inline code.
+7. **Tables**: pick **Table** in the menu to insert a 2×2 table; `Tab` / `Shift+Tab` walk its cells; cells accept bold, inline code and links. In **Source** it is an ordinary pipe table (`| a | b |`), and column alignment written as `:---` / `:---:` / `---:` survives a round trip.
+8. `Esc` closes the menu or leaves the surface; the **Live / Source** switch at the top shows the whole note as Markdown.
+9. Deleting (the button turns into *Confirm delete*) continues with the next note; the arrow on the right collapses the note; clicking the conversation collapses it too.
 
-- **存储永远是 Markdown**：编辑面是显示层，每次输入把 DOM 序列化回 Markdown（`domToMarkdown`）再存；「源码」看到的就是磁盘上的内容。
-- 同一浏览器的另一个标签页保存后，这个页面通过 `storage` 事件同步；聚焦编辑期间不会被覆盖（正在打的字优先）。
-- 写入失败（隐私模式、配额）退回页面内临时副本，底部显示「仅本页保存，刷新会丢失」。
+## Where the data lives
 
-## 实现方式
+Only in **this browser's localStorage**: the text under `dsh-notes/v1` (bucketed per Workspace id), the open note under `dsh-notes/open/v1`.
 
-- 编辑面是一个 `contenteditable`，**React 不托管它的子节点**：每个笔记挂载时用 `markdownToHtml` 一次性写入 `innerHTML`，之后 DOM 归浏览器所有，打字时只做 DOM → Markdown 的单向序列化。这是选区、跨段删除、撤销能保持原生行为的原因（早期版本让 React 托管子节点，每次输入都会覆盖 DOM，光标与选区就是这样丢的）。
-- 每次 `input`：先按光标位置应用标记规则（行首块级标记 → `h1..h6`/`ul`/`ol`/`blockquote`；行内闭合标记 → `strong`/`em`/`code`），再把整个 DOM 序列化回 Markdown 写库。
-- 段落边界是空行：两个块级元素序列化成 `a\n\nb`，所以回车是真正的段落。
-- 输入法合成期间跳过规则；粘贴只取 `text/plain`，不让外部 HTML 污染 Markdown；HTML 一律转义，链接只放行 `http(s)`/`mailto`/`/`/`#`。
-- 右键菜单里的格式命令走浏览器 `execCommand`（`bold`/`italic`/`formatBlock`/`insertUnorderedList`/`insertHorizontalRule`/`insertHTML` 等），所以能并入原生撤销栈；执行后立刻把 DOM 序列化回 Markdown。菜单项 `mousedown` 会 `preventDefault`，避免点击时丢掉正文选区。
+Nothing is sent to the model, nothing is written to Workspace files, and nothing syncs to another device.
 
-## 目录
+- **Storage is always Markdown.** The editing surface is presentation; every input serializes the DOM back to Markdown (`domToMarkdown`) before storing, so **Source** shows exactly what is stored.
+- A second tab of the same browser is followed through the `storage` event; while the surface is focused it is never overwritten (what you are typing wins).
+- If a write fails (private mode, quota), the note falls back to an in-page copy and the footer says it will not survive a reload.
+
+## How it works
+
+- The surface is one `contenteditable`, and **React never renders its children**: each note mounts once, `markdownToHtml` writes `innerHTML`, and from then on the DOM belongs to the browser — typing only serializes DOM → Markdown. That is why selection, cross-paragraph deletion and undo stay native. (An earlier version let React own those children; every keystroke reconciled the DOM and the caret was lost.)
+- On each `input` the marker rules run at the caret (a line-start marker becomes `h1..h6`/`ul`/`ol`/`blockquote`; a closed inline marker becomes `strong`/`em`/`code`), then the whole DOM is serialized back to Markdown.
+- Paragraph boundaries are blank lines: two block elements serialize to `a\n\nb`, so `Enter` produces a real paragraph.
+- Input-method composition skips the rules; paste takes `text/plain` only, so foreign HTML cannot enter the document; HTML is escaped and links are restricted to `http(s)`, `mailto`, `/` and `#`.
+- The menu's commands use `execCommand` (`bold`, `italic`, `formatBlock`, `insertUnorderedList`, `insertHorizontalRule`, `insertHTML`, …), so they join the native undo stack; the DOM is serialized immediately afterwards. Menu items call `preventDefault` on `mousedown` so clicking one does not drop the text selection.
+
+## Layout
 
 ```
-dsh-notes-plugin/
-├── package.json       # bundle 清单：exports / dsh.bundle / dsh.client
-├── cordis.patch.yml   # 补丁：插入一条名为 dsh-notes 的插件行
-├── index.js           # Host 半边（空 apply，不注册工具）
-├── client.js          # Client 半边：列表页、连续编辑面、DOM⇄Markdown、存储、词典
-├── locale/            # 插件页的标题、描述、详情文档路径
-├── icon.svg           # 插件图标
-└── docs/              # 详情页单图
+dsh-note/
+├── package.json       # bundle manifest: exports / dsh.bundle / dsh.client
+├── cordis.patch.yml   # patch: inserts the dsh-notes plugin row
+├── index.js           # Host half (empty apply, registers no tools)
+├── client.js          # Client half: list page, note page, DOM⇄Markdown, storage, dictionaries
+├── locale/            # plugin page title, description, detail document
+├── icon.svg           # plugin icon
+└── docs/              # the detail page's single image
 ```
 
-## 与 Typora 还有哪些区别
+## Differences from Typora
 
-1. **不会把标签露出来**：Typora/Obsidian 把光标放进一段已有格式时会把那处的 `**`/`#` 显示出来让你改；这里标记在输入时就被消费掉了，想改原始标记请用「源码」。
-2. **只认一个 Markdown 子集**：标题 1–6、段落、一级列表、引用、分隔线、围栏代码块、行内代码、粗体、斜体、链接、**管道表格**。**没有**任务列表、图片、多级嵌套列表、脚注、公式、Mermaid。
-3. **表格是管道表格**：没有 Typora 的表格工具条（增删行列、拖拽列宽、单元格对齐按钮）；对齐靠 `:---` 这类源码写法，`Tab` 可以在单元格间走。
-4. **代码块没有语言高亮**，语言的标记在往返后会丢掉（```js → ```）。
-5. **没有 Typora 的编辑辅助**：自动续表只做了列表；没有 Tab 缩进/降级（表格内 Tab 用于跳格）、`Ctrl+K` 有（链接输入框）、没有整块/整行选中快捷键、没有大纲/打字机模式/专注模式。
-6. **撤销是浏览器原生的**：在编辑面里连续编辑没问题，但切换笔记或切到「源码」再回来，撤销栈就重置了。
-7. **粘贴是纯文本**：Typora 会把富文本/图片贴进来，这里只保留文本并按 Markdown 解析。
-8. **没有图片与附件**：只会存文本，不落文件。
+1. **Markers are never shown back**: Typora and Obsidian reveal the `**`/`#` around the caret so you can edit it; here a marker is consumed as it is typed, so use **Source** to change raw Markdown.
+2. **A smaller Markdown subset**: headings 1–6, paragraphs, single-level lists, quotes, dividers, fenced code, inline code, bold, italic, links, **pipe tables**. No task lists, images, nested lists, footnotes, math or Mermaid.
+3. **Tables are pipe tables**: no table toolbar (no add/remove row or column, no column dragging, no alignment buttons); alignment is the `:---` syntax, and `Tab` walks the cells.
+4. **Code blocks are not highlighted**, and the language tag on a fence is lost on a round trip.
+5. **Fewer editing aids**: only lists continue automatically; no Tab indent/outdent (Tab walks table cells), `Ctrl+K` opens a link field, no select-block or select-line shortcut, no outline, typewriter or focus mode.
+6. **Undo is the browser's**: it works while editing, but switching notes or going through Source resets the stack.
+7. **Paste is plain text**: Typora pastes rich content and images; this keeps text and parses it as Markdown.
+8. **No images or attachments**: text only, nothing is written to disk.
 
-## 已知限制
+## Known limitations
 
-- 右侧栏按会话存在：没有打开会话时没有笔记入口。
-- 关掉插件后，右侧栏里可能残留「无法查看此内容」的空 tab，关掉它即可（笔记数据不受影响）。
+- The right Sidebar exists per Session: with no Session open there is no notes entry.
+- After turning the plugin off, an empty "nothing can view this content" tab can stay in the Sidebar; close it (the notes themselves are untouched).
 
-## 安装
+## Install
 
-在「插件」→「添加插件」里选择本目录，或在对话中让 agent 用 `install_bundle` 安装这个绝对路径。装完刷新页面，右侧栏就会出现「笔记」卡片；不想用时在「插件」页关掉「Markdown 笔记」这一条，已写内容仍留在本机。
+In DSH, **Plugins** → **Add plugin** and pick this directory, or have the agent run `install_bundle` with its absolute path. Reload the page afterwards and the **Notes** card appears in the right Sidebar. To remove the UI, turn off the **Markdown notes** plugin row on the Plugins page; what you already wrote stays on this machine.

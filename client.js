@@ -862,6 +862,69 @@ window.__ModuleLoader__.load({
       return { html: `<table>${head}${body}</table>`, next: cursor }
     }
 
+    // ------------------------------------------------------------------ lists
+
+    /**
+     * Markdown → a list tree. A deeper indent starts a nested list under the
+     * previous item, which is what Tab produces in the editor and what makes the
+     * indentation survive a round trip.
+     * @param lines - the document split into lines.
+     * @param start - index of the first list line.
+     * @returns the rendered HTML and the index after the last list line.
+     */
+    function parseList(lines, start) {
+      const roots = []
+      /** Entries are `{ indent, list }`; the last one is the deepest list. */
+      const stack = []
+      let index = start
+      while (index < lines.length) {
+        const ordered = ORDERED.exec(lines[index])
+        const bullet = ordered === null ? BULLET.exec(lines[index]) : null
+        const match = ordered ?? bullet
+        if (match === null) break
+        const indent = match[1].length
+        const text = ordered === null ? bullet[2] : ordered[3]
+        const tag = ordered === null ? 'ul' : 'ol'
+        const first = ordered === null ? 1 : Number(ordered[2]) || 1
+
+        // Dedent past every list that is deeper than this line.
+        while (stack.length > 0 && indent < stack[stack.length - 1].indent) stack.pop()
+        // A different marker at the same indent starts a sibling list.
+        while (stack.length > 0 && indent === stack[stack.length - 1].indent
+          && stack[stack.length - 1].list.tag !== tag) stack.pop()
+
+        const parent = stack[stack.length - 1]
+        let list
+        if (parent === undefined) {
+          list = { tag, start: first, items: [] }
+          roots.push(list)
+          stack.push({ indent, list })
+        } else if (indent === parent.indent) {
+          list = parent.list
+        } else {
+          const owner = parent.list.items[parent.list.items.length - 1]
+          list = { tag, start: first, items: [] }
+          if (owner === undefined) {
+            // Nothing to nest under: keep it as a sibling list rather than lose it.
+            roots.push(list)
+            stack.push({ indent, list })
+          } else {
+            owner.lists.push(list)
+            stack.push({ indent, list })
+          }
+        }
+        list.items.push({ text, lists: [] })
+        index += 1
+      }
+
+      const render = (list) => {
+        const attributes = list.tag === 'ol' && list.start !== 1 ? ` start="${list.start}"` : ''
+        const items = list.items.map((item) => `<li>${inlineHtml(item.text)}${item.lists.map(render).join('')}</li>`)
+        return `<${list.tag}${attributes}>${items.join('')}</${list.tag}>`
+      }
+      return { html: roots.map(render).join(''), next: index }
+    }
+
     /**
      * Markdown → HTML for the editable surface. The surface is seeded once per
      * note from this string and then owned by the browser: React must never
@@ -924,19 +987,9 @@ window.__ModuleLoader__.load({
         }
 
         if (BULLET.test(line) || ORDERED.test(line)) {
-          const ordered = ORDERED.test(line)
-          const pattern = ordered ? ORDERED : BULLET
-          const startNumber = ordered ? Number(ORDERED.exec(line)[2]) || 1 : 1
-          const items = []
-          while (index < lines.length) {
-            const item = pattern.exec(lines[index])
-            if (item === null) break
-            items.push(`<li>${inlineHtml(ordered ? item[3] : item[2])}</li>`)
-            index += 1
-          }
-          out.push(ordered
-            ? `<ol${startNumber === 1 ? '' : ` start="${startNumber}"`}>${items.join('')}</ol>`
-            : `<ul>${items.join('')}</ul>`)
+          const list = parseList(lines, index)
+          out.push(list.html)
+          index = list.next
           continue
         }
 
@@ -2298,6 +2351,56 @@ window.__ModuleLoader__.load({
         closeMenu()
       }
 
+      /** Nest one list item under its previous sibling; false when it cannot move. */
+      const indentItem = (item) => {
+        const previous = item.previousElementSibling
+        if (previous === null || previous.tagName.toLowerCase() !== 'li') return false
+        const list = item.parentElement
+        if (list === null) return false
+        const tag = list.tagName.toLowerCase()
+        if (tag !== 'ul' && tag !== 'ol') return false
+        const doc = item.ownerDocument
+        let nested = [...previous.children].find((child) => child.tagName.toLowerCase() === tag)
+        if (nested === undefined) {
+          nested = doc.createElement(tag)
+          previous.append(nested)
+        }
+        nested.append(item)
+        return true
+      }
+
+      /** Lift one list item out to its parent's level; false when it is already top level. */
+      const outdentItem = (item) => {
+        const list = item.parentElement
+        const owner = list === null ? null : list.parentElement
+        if (owner === null || owner.tagName.toLowerCase() !== 'li') return false
+        const parentList = owner.parentElement
+        if (parentList === null) return false
+        owner.after(item)
+        // A nested list that lost its last item goes away.
+        if ([...list.children].every((child) => child.tagName.toLowerCase() !== 'li')) list.remove()
+        return true
+      }
+
+      /** Remove up to two leading spaces from the caret's line in a code block. */
+      const outdentLine = (doc, selection) => {
+        if (selection === null || selection.rangeCount === 0) return
+        const node = selection.anchorNode
+        if (node === null || node.nodeType !== 3) return
+        const text = node.nodeValue ?? ''
+        const offset = Math.min(selection.anchorOffset, text.length)
+        const lineStart = text.lastIndexOf('\n', Math.max(0, offset - 1)) + 1
+        const leading = /^ {1,2}/.exec(text.slice(lineStart))
+        if (leading === null) return
+        node.nodeValue = text.slice(0, lineStart) + text.slice(lineStart + leading[0].length)
+        const range = doc.createRange()
+        const caret = Math.max(lineStart, offset - leading[0].length)
+        range.setStart(node, caret)
+        range.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(range)
+      }
+
       /**
        * Insert a code block with a default language, then put the caret in it so
        * the language picker appears immediately.
@@ -2634,26 +2737,52 @@ window.__ModuleLoader__.load({
             if (event.nativeEvent?.isComposing === true) return
             if (onShortcut(event)) return
             if (event.key === 'Tab') {
-              // Tab walks the table, the way a note-taking editor is expected to.
               const root = event.currentTarget
-              const selection = root.ownerDocument.getSelection()
+              const doc = root.ownerDocument
+              const selection = doc.getSelection()
               const anchor = selection?.anchorNode ?? null
               const host = anchor === null ? null : (anchor.nodeType === 3 ? anchor.parentNode : anchor)
-              const cellNode = typeof host?.closest === 'function' ? host.closest('td, th') : null
+              const closest = (selector) => (typeof host?.closest === 'function' ? host.closest(selector) : null)
+
+              // Inside a table, Tab walks the cells.
+              const cellNode = closest('td, th')
               const table = cellNode === null ? null : cellNode.closest('table')
-              if (cellNode === null || table === null) return
-              event.preventDefault()
-              const cells = [...table.querySelectorAll('td, th')]
-              const next = cells[cells.indexOf(cellNode) + (event.shiftKey ? -1 : 1)]
-              if (next === undefined) return
-              const range = root.ownerDocument.createRange()
-              range.selectNodeContents(next)
-              range.collapse(false)
-              if (selection !== null) {
-                selection.removeAllRanges()
-                selection.addRange(range)
+              if (cellNode !== null && table !== null) {
+                event.preventDefault()
+                const cells = [...table.querySelectorAll('td, th')]
+                const next = cells[cells.indexOf(cellNode) + (event.shiftKey ? -1 : 1)]
+                if (next === undefined) return
+                const range = doc.createRange()
+                range.selectNodeContents(next)
+                range.collapse(false)
+                if (selection !== null) {
+                  selection.removeAllRanges()
+                  selection.addRange(range)
+                }
+                return
               }
-              return
+
+              // Inside a code block, Tab is indentation for the code itself.
+              const block = closest('pre')
+              if (block !== null && root.contains(block)) {
+                event.preventDefault()
+                if (event.shiftKey) outdentLine(doc, selection)
+                else doc.execCommand('insertText', false, '  ')
+                commit()
+                return
+              }
+
+              // In a list, Tab nests the item and Shift+Tab lifts it out.
+              const item = closest('li')
+              if (item !== null && root.contains(item)) {
+                event.preventDefault()
+                const moved = event.shiftKey ? outdentItem(item) : indentItem(item)
+                if (moved) commit()
+                return
+              }
+
+              // Anywhere else Tab would leave the note, so it stays put.
+              event.preventDefault()
             }
             if (event.key === 'Escape') {
               event.stopPropagation()
@@ -2680,6 +2809,19 @@ window.__ModuleLoader__.load({
               selection.addRange(range)
             }
             if (item.textContent.trim() === '') {
+              // An empty nested item steps back out one level before the list ends.
+              const nestedIn = item.parentElement?.parentElement
+              if (nestedIn !== null && nestedIn !== undefined && nestedIn.tagName.toLowerCase() === 'li') {
+                if (outdentItem(item)) {
+                  const range = doc.createRange()
+                  range.selectNodeContents(item)
+                  range.collapse(false)
+                  selection.removeAllRanges()
+                  selection.addRange(range)
+                  commit()
+                  return
+                }
+              }
               const paragraph = doc.createElement('p')
               paragraph.append(doc.createElement('br'))
               const list = item.parentElement
@@ -3057,25 +3199,29 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const listItem = (item, marker) => {
-        const parts = [...item.childNodes]
-        // The first child is the item's own line; later block children are
-        // indented continuation lines.
-        let first = true
-        const buffer = []
-        for (const child of parts) {
-          const blockish = child.nodeType === 1
-            && ['div', 'p', 'ul', 'ol', 'blockquote', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(child.tagName.toLowerCase())
-          if (!blockish) {
-            buffer.push(child)
-            continue
+      /**
+       * Write one list, recursing into nested lists. Each level indents by two
+       * spaces, which is exactly what the parser reads back as nesting.
+       */
+      const writeList = (list, depth) => {
+        const ordered = list.tagName.toLowerCase() === 'ol'
+        const start = Number(list.getAttribute('start') ?? 1)
+        const pad = '  '.repeat(depth)
+        const items = [...list.children].filter((child) => child.tagName.toLowerCase() === 'li')
+        items.forEach((item, position) => {
+          const marker = ordered ? `${start + position}.` : '-'
+          const text = []
+          const nested = []
+          for (const child of item.childNodes) {
+            const tag = child.nodeType === 1 ? child.tagName.toLowerCase() : null
+            if (tag === 'ul' || tag === 'ol') { nested.push(child); continue }
+            text.push(inline(child))
           }
-          const text = inline(child).trim()
-          if (first) { buffer.splice(0, buffer.length); first = 'extra'; lines.push(`${marker} ${text}`) }
-          else if (text !== '') lines.push(`  ${text}`)
-        }
-        const text = [...buffer].map(inline).join('').trim()
-        if (text !== '') lines.push(`${marker} ${text}`)
+          const line = text.join('').trim()
+          // An empty item is still an item; the marker alone keeps the level.
+          lines.push(line === '' ? `${pad}${marker}` : `${pad}${marker} ${line}`)
+          for (const child of nested) writeList(child, depth + 1)
+        })
       }
 
       const walk = (node) => {
@@ -3093,10 +3239,7 @@ window.__ModuleLoader__.load({
             return
           }
           case 'ul': case 'ol': {
-            const items = [...node.children].filter((child) => child.tagName.toLowerCase() === 'li')
-            items.forEach((item, index) => {
-              listItem(item, name === 'ul' ? '-' : `${Number(node.getAttribute('start') ?? 1) + index}.`)
-            })
+            writeList(node, 0)
             return
           }
           case 'blockquote': {

@@ -23,6 +23,7 @@ Selecting across paragraphs, deleting a range, merging paragraphs with Backspace
    - at the start of a line, `# ` to `###### ` → heading; `- ` / `* ` / `+ ` → bulleted list; `1. ` (or `1)`) → numbered list; `> ` → quote
    - `**bold**` → bold; `*italic*` → italic; `` `code` `` → inline code
 6. `Enter` inside a list continues it; `Enter` on an empty item ends the list and returns to a paragraph.
+7. **`Tab` indents**: inside a list it nests the item under the one above and `Shift+Tab` lifts it back (an empty nested item steps out on `Enter` first); inside a code block it inserts two spaces and `Shift+Tab` removes them; inside a table it still walks cells. The indentation is written into the Markdown (two spaces under `- a`) and survives a round trip.
 7. **Right-click format menu** (the Typora-style one): bold, italic, inline code, link, heading 1–3, paragraph, bulleted list, numbered list, quote, code block, **table**, divider, clear formatting. A command applies to the current selection and returns you to the text.
    Shortcuts: `Ctrl/Cmd+B` bold, `+I` italic, `+K` link (opens a field, `Enter` confirms), `` +` `` inline code.
 8. **Tables**: pick **Table** in the menu to insert a 2×2 table. **Once the caret is inside a table, a toolbar appears above it**: `+ Row`, `+ Column`, `− Row`, `− Column`, `Delete table`. Adding a row or column follows the cell the caret is in (adding a row from the header puts it at the top of the body). `Tab` / `Shift+Tab` walk the cells, and cells accept bold, inline code and links. A table always keeps a header: removing the last body row promotes the next one. In **Source** it is an ordinary pipe table (`| a | b |`), and column alignment written as `:---` / `:---:` / `---:` survives a round trip.
@@ -116,7 +117,7 @@ dsh-note/
 3. **No Typora-style file management**: in Typora the file on disk *is* the document; here the document lives in browser storage and is exported one way into Git, so the two are not the same copy.
 3. **The table toolbar is smaller than Typora's**: add/remove row and column, delete table — but no column dragging, no alignment buttons, no merged cells, no header toggle; alignment is the `:---` syntax.
 4. **Code blocks are not highlighted**, and the language tag on a fence is lost on a round trip.
-5. **Fewer editing aids**: only lists continue automatically; no Tab indent/outdent (Tab walks table cells), `Ctrl+K` opens a link field, no select-block or select-line shortcut, no outline, typewriter or focus mode.
+5. **Editing aids**: lists continue automatically and `Tab` indents — inside a list it nests the item and `Shift+Tab` lifts it out, inside a code block it inserts two spaces and `Shift+Tab` removes them, and inside a table it still walks cells. `Ctrl+K` opens a link field. There is no select-block or select-line shortcut, no outline, typewriter or focus mode.
 6. **Undo is the browser's**: it works while editing, but switching notes or going through Source resets the stack, and the table's structural edits change the DOM directly, so they are not undoable.
 7. **Paste is plain text**: Typora pastes rich content and images; this keeps text and parses it as Markdown.
 8. **No images or attachments**: text only, nothing is written to disk.

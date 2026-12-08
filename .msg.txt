@@ -1,0 +1,8 @@
+feat: open the notes with Ctrl+Alt+N
+
+The chord is registered with the application's shortcut system for all six
+device profiles, so it appears in the shortcut reference as "Open notes" and can
+be rebound, and it fires from the page and from inside a text field. A
+composition without that service, or one that already owns the chord, falls back
+to a capture-phase key listener; the listener stays inert once the registry owns
+the chord, so one press opens the column once.

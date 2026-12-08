@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-notes-plugin",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "private": true,
   "type": "module",
   "description": "Markdown notes in the right Sidebar: a searchable folder tree beside one continuous editing surface, saved as Markdown and pushable to a Git repository.",

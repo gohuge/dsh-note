@@ -11,7 +11,7 @@
  * password or token is kept in a `git credential-store` file beside the cloned
  * repositories, and every git call reads it through `credential.helper`.
  */
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { appendFileSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { access, copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
@@ -188,44 +188,60 @@ async function putImage(payload) {
 }
 
 /**
- * Show the notes' root in the desktop's file manager: the directory that holds
- * `images/`, the cloned repositories, and the Host log. It is created first, so
- * the button does something on a fresh install.
- * @returns the opened path, or a failure when no opener exists.
+ * Start one detached program and report whether the process actually launched.
+ * @param command - executable name, resolved on PATH.
+ * @param args - arguments.
+ * @returns `undefined` once spawned, `'missing'` for a missing executable, or a message.
  */
-async function openResources() {
-  const directory = storageRoot()
-  await mkdir(directory, { recursive: true })
-  const [command, args] = process.platform === 'win32'
-    ? ['explorer.exe', [directory]]
-    : process.platform === 'darwin'
-      ? ['open', [directory]]
-      : ['xdg-open', [directory]]
-  const failureReason = await new Promise((resolve) => {
+function launch(command, args) {
+  return new Promise((resolve) => {
     let settled = false
-    /** First answer wins: a spawn that works is not re-reported. */
     const finish = (value) => {
       if (settled) return
       settled = true
       resolve(value)
     }
     try {
-      const child = execFile(command, args, { windowsHide: true }, (error) => {
-        // `explorer.exe` exits non-zero even when it opens the folder, so only a
-        // missing executable means the button did nothing.
-        if (error !== null && error !== undefined && error.code === 'ENOENT') {
-          finish('No file manager could be started on this machine.')
-        }
+      // No `windowsHide`: it hides the file manager's own window too. The child
+      // is detached with ignored stdio, so it outlives this request.
+      const child = spawn(command, args, { detached: true, stdio: 'ignore' })
+      child.once('spawn', () => {
+        child.unref()
+        finish(undefined)
       })
-      child.unref?.()
+      child.once('error', (error) => {
+        finish(error?.code === 'ENOENT' ? 'missing' : (error?.message ?? 'could not start'))
+      })
     } catch (error) {
       finish(error instanceof Error ? error.message : String(error))
     }
-    // A launch that has not failed within this window is treated as opened.
-    setTimeout(() => { finish(undefined) }, 400)
   })
-  if (failureReason !== undefined) return failure(failureReason, 'notes/open-folder')
-  return { ok: true, value: { path: directory } }
+}
+
+/**
+ * Show the notes' root in the desktop's file manager: the directory that holds
+ * `images/`, the cloned repositories, and the Host log. It is created first, so
+ * the button does something on a fresh install.
+ * @returns the opened path, or a failure when no file manager could start.
+ */
+async function openResources() {
+  const directory = storageRoot()
+  await mkdir(directory, { recursive: true })
+  const attempts = process.platform === 'win32'
+    ? [['explorer.exe', [directory]], ['cmd.exe', ['/c', 'start', '', directory]]]
+    : process.platform === 'darwin'
+      ? [['open', [directory]]]
+      : [['xdg-open', [directory]], ['gio', ['open', directory]]]
+  let reason = 'missing'
+  for (const [command, args] of attempts) {
+    reason = await launch(command, args)
+    if (reason === undefined) return { ok: true, value: { path: directory } }
+  }
+  trace(`opening the resources failed: ${reason}`)
+  return failure(
+    reason === 'missing' ? 'No file manager could be started on this machine.' : `Could not open the folder: ${reason}`,
+    'notes/open-folder',
+  )
 }
 
 /** `/notes-img/<name>` → the file inside the image directory, or undefined. */

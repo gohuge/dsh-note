@@ -567,9 +567,16 @@ function trace(line) {
   }
 }
 
-/** The Host plugin's identity and the one service it needs before it can serve. */
+/**
+ * The Host plugin's identity and the services it needs before it can serve.
+ *
+ * `webServer` is not optional here even though this module never calls it
+ * directly: `connection.rpc.handle` registers its channel on the web server of
+ * *the context that read the service*, and a Cordis context refuses to touch a
+ * service it has not declared ("cannot get property webServer without inject").
+ */
 export const name = 'dsh-notes'
-export const inject = ['connection']
+export const inject = ['connection', 'webServer']
 
 /** Set once the endpoint is live, so neither path can register twice. */
 let registered = false
@@ -683,8 +690,8 @@ export function apply(ctx) {
     trace(`direct registration failed: ${error instanceof Error ? error.message : String(error)}`)
   }
   if (!registered && typeof ctx.inject === 'function') {
-    ctx.inject(['connection'], (sub) => {
-      trace('connection service ready (lazy)')
+    ctx.inject(['connection', 'webServer'], (sub) => {
+      trace('services ready (lazy)')
       try {
         serve(ctx, sub.connection)
       } catch (error) {

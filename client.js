@@ -602,6 +602,174 @@ window.__ModuleLoader__.load({
         .replace(/"/g, '&quot;')
     }
 
+    // ------------------------------------------------------------ highlighting
+
+    /**
+     * Languages a fenced block can carry. `text` is the default and renders
+     * plain; the rest colour tokens with theme state colours, so the palette
+     * follows the light and dark themes instead of fighting them.
+     */
+    const CODE_LANGUAGES = Object.freeze([
+      { id: 'text', label: 'Plain text' },
+      { id: 'markdown', label: 'Markdown' },
+      { id: 'js', label: 'JavaScript' },
+      { id: 'ts', label: 'TypeScript' },
+      { id: 'json', label: 'JSON' },
+      { id: 'html', label: 'HTML' },
+      { id: 'css', label: 'CSS' },
+      { id: 'python', label: 'Python' },
+      { id: 'bash', label: 'Shell' },
+      { id: 'sql', label: 'SQL' },
+      { id: 'go', label: 'Go' },
+      { id: 'rust', label: 'Rust' },
+    ])
+
+    /** Fence aliases people actually type, folded onto the canonical id. */
+    const LANG_ALIASES = {
+      '': 'text',
+      plain: 'text',
+      plaintext: 'text',
+      txt: 'text',
+      md: 'markdown',
+      jsx: 'js',
+      javascript: 'js',
+      mjs: 'js',
+      cjs: 'js',
+      node: 'js',
+      tsx: 'ts',
+      typescript: 'ts',
+      jsonc: 'json',
+      htm: 'html',
+      xml: 'html',
+      svg: 'html',
+      vue: 'html',
+      scss: 'css',
+      less: 'css',
+      py: 'python',
+      python3: 'python',
+      sh: 'bash',
+      shell: 'bash',
+      zsh: 'bash',
+      console: 'bash',
+      powershell: 'bash',
+      ps1: 'bash',
+      mysql: 'sql',
+      postgres: 'sql',
+      postgresql: 'sql',
+      psql: 'sql',
+      golang: 'go',
+      rs: 'rust',
+    }
+
+    function normalizeLang(raw) {
+      const key = String(raw ?? '').trim().toLowerCase()
+      if (Object.hasOwn(LANG_ALIASES, key)) return LANG_ALIASES[key]
+      if (CODE_LANGUAGES.some((entry) => entry.id === key)) return key
+      return 'text'
+    }
+
+    const CODE_KEYWORDS = {
+      js: 'await async break case catch class const continue debugger default delete do else export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield true false null undefined',
+      ts: 'await async break case catch class const continue declare default delete do else enum export extends finally for from function get if implements import in infer instanceof interface keyof let namespace new of private protected public readonly return satisfies set static super switch this throw try type typeof var void while with yield as true false null undefined',
+      json: 'true false null',
+      go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false iota',
+      rust: 'as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while',
+      python: 'and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield True False None self',
+      bash: 'if then else elif fi for while until do done case esac function in return local export readonly declare unset echo cd exit set source alias',
+      sql: 'select from where and or not null insert into values update set delete create table drop alter add join left right inner outer full on group by order having limit offset as distinct union all cast case when then else end is like in exists between primary key foreign references index view',
+      css: '',
+    }
+
+    /** Wrap one token in a coloured span. */
+    function token(kind, text) {
+      return `<span class="dsh-tok-${kind}">${escapeHtml(text)}</span>`
+    }
+
+    /**
+     * Highlight one fenced block. Text is escaped token by token, so a code
+     * block can never inject markup; an unknown language renders plain.
+     * @param code - the block's source text.
+     * @param language - a fence info string or canonical id.
+     * @returns HTML for the inside of the block's `<code>`.
+     */
+    function highlightCode(code, language) {
+      const lang = normalizeLang(language)
+      const text = String(code)
+      if (lang === 'text') return escapeHtml(text)
+      if (lang === 'html') return highlightMarkup(text)
+      if (lang === 'markdown') return highlightMarkdown(text)
+
+      const keywords = (CODE_KEYWORDS[lang] ?? '').trim()
+      const isSql = lang === 'sql'
+      const lineComment = lang === 'python' || lang === 'bash' ? '#[^\n]*' : isSql ? '--[^\n]*' : '//[^\n]*'
+      const blockComment = lang === 'python' || lang === 'bash' ? '' : '/\\*[\\s\\S]*?\\*/'
+      const quoted = lang === 'python' || lang === 'bash'
+        ? '"""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'|"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\''
+        : '"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|`(?:\\\\.|[^`\\\\])*`'
+      const parts = [
+        blockComment === '' ? null : `(?<comment>${blockComment}|${lineComment})`,
+        blockComment === '' ? `(?<comment>${lineComment})` : null,
+        `(?<string>${quoted})`,
+        '(?<number>\\b\\d[\\d_]*(?:\\.\\d+)?\\b)',
+        keywords === '' ? null : `(?<keyword>\\b(?:${keywords.replace(/ /g, '|')})\\b)`,
+        '(?<call>\\b[A-Za-z_$][\\w$]*(?=\\s*\\())',
+      ].filter((part) => part !== null)
+      const pattern = new RegExp(parts.join('|'), isSql ? 'gi' : 'g')
+      const kindOf = (groups) => {
+        if (groups.comment !== undefined) return 'comment'
+        if (groups.string !== undefined) return 'string'
+        if (groups.number !== undefined) return 'number'
+        if (groups.keyword !== undefined) return 'keyword'
+        if (groups.call !== undefined) return 'call'
+        return undefined
+      }
+      let out = ''
+      let cursor = 0
+      for (const match of text.matchAll(pattern)) {
+        out += escapeHtml(text.slice(cursor, match.index))
+        const name = kindOf(match.groups ?? {})
+        out += name === undefined ? escapeHtml(match[0]) : token(name, match[0])
+        cursor = match.index + match[0].length
+      }
+      return out + escapeHtml(text.slice(cursor))
+    }
+
+    /** Tags, attribute names, and their values. */
+    function highlightMarkup(text) {
+      const pattern = /(?<comment><!--[\s\S]*?-->)|(?<tag><\/?)(?<name>[A-Za-z][\w:-]*)|(?<attr>[A-Za-z_:][\w:.-]*)(?=\s*=)|(?<value>"[^"]*"|'[^']*')/g
+      let out = ''
+      let cursor = 0
+      for (const match of text.matchAll(pattern)) {
+        out += escapeHtml(text.slice(cursor, match.index))
+        const groups = match.groups ?? {}
+        if (groups.comment !== undefined) out += token('comment', match[0])
+        else if (groups.tag !== undefined) out += `${token('tag', groups.tag)}${token('name', groups.name)}`
+        else if (groups.attr !== undefined) out += token('attr', match[0])
+        else out += token('string', match[0])
+        cursor = match.index + match[0].length
+      }
+      return out + escapeHtml(text.slice(cursor))
+    }
+
+    /** Headings, emphasis, inline code, and list markers in a Markdown block. */
+    function highlightMarkdown(text) {
+      const pattern = /(?<heading>^#{1,6} .*$)|(?<fence>^\s*```.*$)|(?<quote>^\s*> .*$)|(?<bullet>^\s*[-*+] )|(?<bold>\*\*[^*\n]+\*\*)|(?<code>`[^`\n]+`)/gm
+      let out = ''
+      let cursor = 0
+      for (const match of text.matchAll(pattern)) {
+        out += escapeHtml(text.slice(cursor, match.index))
+        const groups = match.groups ?? {}
+        if (groups.heading !== undefined) out += token('heading', match[0])
+        else if (groups.fence !== undefined) out += token('comment', match[0])
+        else if (groups.quote !== undefined) out += token('comment', match[0])
+        else if (groups.bullet !== undefined) out += token('keyword', match[0])
+        else if (groups.bold !== undefined) out += token('bold', match[0])
+        else out += token('string', match[0])
+        cursor = match.index + match[0].length
+      }
+      return out + escapeHtml(text.slice(cursor))
+    }
+
     /** Inline Markdown → HTML for the editable surface. */
     function inlineHtml(text) {
       const pattern = new RegExp(INLINE_SOURCE, 'g')
@@ -726,7 +894,8 @@ window.__ModuleLoader__.load({
             index += 1
           }
           if (index < lines.length) index += 1
-          out.push(`<pre><code>${escapeHtml(body.join('\n'))}</code></pre>`)
+          const language = normalizeLang(FENCE.exec(line)?.[2] ?? '')
+          out.push(`<pre data-lang="${language}"><code>${highlightCode(body.join('\n'), language)}</code></pre>`)
           continue
         }
 
@@ -975,6 +1144,10 @@ window.__ModuleLoader__.load({
 .dsh-notes-table-tools{position:absolute;z-index:7;display:flex;align-items:center;gap:2px;padding:2px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));box-shadow:0 6px 18px rgba(0,0,0,.22)}
 .dsh-notes-table-tools .dsh-notes-btn{height:22px;font-size:11px;padding:0 6px}
 .dsh-notes-table-tools .dsh-notes-table-sep{width:1px;height:14px;margin:0 2px;background:var(--dsw-alias-border-l1)}
+.dsh-notes-code-tools{position:absolute;z-index:7;display:flex;align-items:center;gap:6px;padding:3px 4px 3px 8px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.dsh-notes-code-label{font-size:11px;line-height:1;color:var(--dsw-alias-label-caption);white-space:nowrap}
+.dsh-notes-code-select{height:24px;padding:0 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer}
+.dsh-notes-code-select:focus{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
 .dsh-notes-rich{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 14px 48px;font-size:var(--dsh-content-font-size,14px);line-height:1.75;overflow-wrap:anywhere;outline:none;cursor:text;caret-color:var(--dsw-alias-label-primary)}
 .dsh-notes-rich:focus{outline:none}
 .dsh-notes-rich :is(h1,h2,h3,h4,h5,h6){margin:14px 0 6px}
@@ -986,6 +1159,17 @@ window.__ModuleLoader__.load({
 .dsh-notes-rich thead tr:first-child th{border-top-width:1px}
 .dsh-notes-rich blockquote{margin:8px 0;padding-left:12px;border-left:2px solid var(--dsw-alias-border-l2)}
 .dsh-notes-rich pre{margin:8px 0;padding:10px 12px;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-markdown-code-block,var(--dsw-alias-bg-layer-2));overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.dsh-notes-rich pre code{font:inherit;color:var(--dsw-alias-label-secondary);white-space:pre}
+.dsh-notes-rich .dsh-tok-comment{color:var(--dsw-alias-label-caption);font-style:italic}
+.dsh-notes-rich .dsh-tok-keyword{color:var(--dsw-alias-state-done-primary)}
+.dsh-notes-rich .dsh-tok-string{color:var(--dsw-alias-state-success-primary)}
+.dsh-notes-rich .dsh-tok-number{color:var(--dsw-alias-state-warn-primary)}
+.dsh-notes-rich .dsh-tok-call{color:var(--dsw-alias-link)}
+.dsh-notes-rich .dsh-tok-tag{color:var(--dsw-alias-label-secondary)}
+.dsh-notes-rich .dsh-tok-name{color:var(--dsw-alias-state-error-primary)}
+.dsh-notes-rich .dsh-tok-attr{color:var(--dsw-alias-state-warn-primary)}
+.dsh-notes-rich .dsh-tok-heading{color:var(--dsw-alias-label-primary);font-weight:600}
+.dsh-notes-rich .dsh-tok-bold{color:var(--dsw-alias-label-primary);font-weight:600}
 .dsh-notes-rich a{color:var(--dsw-alias-link);text-decoration:none}
 .dsh-notes-rich a:hover{text-decoration:underline}
 .dsh-notes-source{flex:1 1 auto;width:100%;min-height:0;box-sizing:border-box;resize:none;border:none;background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:var(--dsh-content-font-size,14px);line-height:1.75;padding:12px 14px}
@@ -1861,9 +2045,11 @@ window.__ModuleLoader__.load({
       const [menu, setMenu] = useState(undefined)
       const [link, setLink] = useState(undefined)
       const [tableBar, setTableBar] = useState(undefined)
+      const [codeBar, setCodeBar] = useState(undefined)
       const menuRef = useRef(null)
       const savedRange = useRef(undefined)
       const tableRef = useRef(null)
+      const codeRef = useRef(null)
 
       // A different note is a different document: seed from its Markdown.
       if (seededFor.current !== noteId) {
@@ -1970,6 +2156,69 @@ window.__ModuleLoader__.load({
         })
       }
 
+      /**
+       * Re-render one code block's tokens. The caret is never inside when this
+       * runs, so replacing the block's HTML cannot move it.
+       */
+      const refreshCode = (block) => {
+        if (block === null || block === undefined) return
+        const doc = block.ownerDocument
+        const language = normalizeLang(block.getAttribute('data-lang') ?? 'text')
+        let code = block.querySelector('code')
+        if (code === null) {
+          code = doc.createElement('code')
+          code.textContent = block.textContent
+          block.textContent = ''
+          block.append(code)
+        }
+        const html = highlightCode(block.textContent, language)
+        if (code.innerHTML !== html) code.innerHTML = html
+      }
+
+      /** Track the code block the caret sits in, so its language picker can follow. */
+      const trackCode = () => {
+        const root = rootRef.current
+        if (root === null) return
+        const selection = root.ownerDocument.getSelection()
+        const anchor = selection?.anchorNode ?? null
+        const host = anchor === null ? null : (anchor.nodeType === 3 ? anchor.parentNode : anchor)
+        const block = typeof host?.closest === 'function' ? host.closest('pre') : null
+        if (block === null) {
+          // The caret left a block: colour what was typed while it was inside.
+          if (codeRef.current !== null) {
+            const previous = codeRef.current
+            codeRef.current = null
+            refreshCode(previous)
+            setCodeBar(undefined)
+          }
+          return
+        }
+        const surface = root.parentElement
+        if (surface === null) return
+        if (codeRef.current !== block) {
+          const previous = codeRef.current
+          codeRef.current = block
+          if (previous !== null) refreshCode(previous)
+        }
+        const rect = block.getBoundingClientRect()
+        const surfaceRect = surface.getBoundingClientRect()
+        setCodeBar({
+          left: Math.max(4, rect.left - surfaceRect.left),
+          top: Math.max(4, rect.top - surfaceRect.top - 30),
+          language: normalizeLang(block.getAttribute('data-lang') ?? 'text'),
+        })
+      }
+
+      /** Switch the caret's block to another language, and recolour it. */
+      const setCodeLanguage = (language) => {
+        const block = codeRef.current
+        if (block === null) return
+        block.setAttribute('data-lang', normalizeLang(language))
+        refreshCode(block)
+        commit()
+        setCodeBar((current) => (current === undefined ? current : { ...current, language: normalizeLang(language) }))
+      }
+
       useEffect(() => {
         const root = rootRef.current
         if (root === null) return
@@ -1981,6 +2230,7 @@ window.__ModuleLoader__.load({
             frame = 0
             if (doc.activeElement !== root) return
             trackTable()
+            trackCode()
           })
         }
         doc.addEventListener('selectionchange', onSelectionChange)
@@ -1988,6 +2238,18 @@ window.__ModuleLoader__.load({
           doc.removeEventListener('selectionchange', onSelectionChange)
           if (frame !== 0) window.cancelAnimationFrame?.(frame)
         }
+      }, [seed, noteId])
+
+      /** Leaving the editor is the other moment worth recolouring a block. */
+      useEffect(() => {
+        const root = rootRef.current
+        if (root === null) return undefined
+        const onBlur = () => {
+          for (const block of root.querySelectorAll('pre')) refreshCode(block)
+          setCodeBar(undefined)
+        }
+        root.addEventListener('blur', onBlur)
+        return () => { root.removeEventListener('blur', onBlur) }
       }, [seed, noteId])
 
       /** Markdown markers typed at the caret become formatting on the spot. */
@@ -2031,6 +2293,35 @@ window.__ModuleLoader__.load({
           doc.execCommand(command, false, value)
         } catch {
           // A refused command leaves the note untouched.
+        }
+        commit()
+        closeMenu()
+      }
+
+      /**
+       * Insert a code block with a default language, then put the caret in it so
+       * the language picker appears immediately.
+       */
+      const insertCodeBlock = () => {
+        const root = rootRef.current
+        if (root === null) return
+        const doc = root.ownerDocument
+        root.focus({ preventScroll: true })
+        try {
+          doc.execCommand('styleWithCSS', false, false)
+          doc.execCommand('formatBlock', false, '<pre>')
+        } catch {
+          // A refused command leaves the note untouched.
+        }
+        const selection = doc.getSelection()
+        const anchor = selection?.anchorNode ?? null
+        const host = anchor === null ? null : (anchor.nodeType === 3 ? anchor.parentNode : anchor)
+        const block = typeof host?.closest === 'function' ? host.closest('pre') : null
+        if (block !== null && root.contains(block)) {
+          if (block.getAttribute('data-lang') === null) block.setAttribute('data-lang', 'text')
+          refreshCode(block)
+          codeRef.current = block
+          trackCode()
         }
         commit()
         closeMenu()
@@ -2236,7 +2527,7 @@ window.__ModuleLoader__.load({
         { id: 'ul', label: t('fmtUl'), hint: '', run: () => run('insertUnorderedList') },
         { id: 'ol', label: t('fmtOl'), hint: '', run: () => run('insertOrderedList') },
         { id: 'quote', label: t('fmtQuote'), hint: '', run: () => run('formatBlock', '<blockquote>') },
-        { id: 'pre', label: t('fmtPre'), hint: '', run: () => run('formatBlock', '<pre>') },
+        { id: 'pre', label: t('fmtPre'), hint: '', run: insertCodeBlock },
         { id: 'table', label: t('fmtTable'), hint: '', run: () => run('insertHTML', tableSkeleton()) },
         { separator: true },
         { id: 'hr', label: t('fmtHr'), hint: '', run: () => run('insertHorizontalRule') },
@@ -2282,6 +2573,23 @@ window.__ModuleLoader__.load({
         h('button', { type: 'button', className: 'dsh-notes-btn', title: t('tableDelCol'), onClick: () => { tableCommand('delete-col') } }, t('tableDelCol')),
         h('span', { className: 'dsh-notes-table-sep' }),
         h('button', { type: 'button', className: 'dsh-notes-btn', 'data-danger': 'true', title: t('tableDelTable'), onClick: () => { tableCommand('delete-table') } }, t('tableDelTable')))
+
+      // The picker rides above the block the caret is in, like the table tools.
+      const codeTools = codeBar === undefined
+        ? null
+        : h('div', {
+          className: 'dsh-notes-code-tools',
+          role: 'toolbar',
+          'aria-label': t('codeLanguage'),
+          style: { left: codeBar.left, top: codeBar.top },
+        },
+        h('span', { className: 'dsh-notes-code-label' }, t('codeLanguage')),
+        h('select', {
+          className: 'dsh-notes-code-select',
+          value: codeBar.language,
+          'aria-label': t('codeLanguage'),
+          onChange: (event) => { setCodeLanguage(event.target.value) },
+        }, CODE_LANGUAGES.map((entry) => h('option', { key: entry.id, value: entry.id }, entry.label))))
 
       return h(React.Fragment, null,
         h('div', {
@@ -2395,6 +2703,7 @@ window.__ModuleLoader__.load({
           },
         }),
         tableTools,
+        codeTools,
         menu === undefined ? null : h('div', {
           ref: menuRef,
           className: 'dsh-notes-menu',
@@ -2835,7 +3144,8 @@ window.__ModuleLoader__.load({
           }
           case 'pre': {
             const code = node.textContent.replace(/\n$/, '')
-            lines.push('```', ...code.split('\n'), '```')
+            const language = normalizeLang(node.getAttribute?.('data-lang') ?? '')
+            lines.push(language === 'text' ? '```' : '```' + language, ...code.split('\n'), '```')
             return
           }
           case 'hr':
@@ -3008,6 +3318,7 @@ window.__ModuleLoader__.load({
             fmtHr: 'Divider',
             fmtClear: 'Clear formatting',
             tableTools: 'Table tools',
+            codeLanguage: 'Language',
             tableAddRow: '+ Row',
             tableAddCol: '+ Column',
             tableDelRow: '− Row',
@@ -3103,6 +3414,7 @@ window.__ModuleLoader__.load({
             fmtHr: '分隔线',
             fmtClear: '清除格式',
             tableTools: '表格工具',
+            codeLanguage: '语言',
             tableAddRow: '＋行',
             tableAddCol: '＋列',
             tableDelRow: '－行',

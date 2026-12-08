@@ -3593,7 +3593,7 @@ window.__ModuleLoader__.load({
             gitEdit: 'Repository settings',
             gitRemove: 'Remove this repository',
             gitCommitMessage: 'notes: sync {date}',
-            shortcutOpen: 'Open notes',
+            shortcutOpen: 'Open or collapse notes',
           }),
           'dsh-notes: English dictionary',
         )
@@ -3689,7 +3689,7 @@ window.__ModuleLoader__.load({
             gitEdit: '仓库设置',
             gitRemove: '移除这个仓库',
             gitCommitMessage: 'notes: sync {date}',
-            shortcutOpen: '打开笔记',
+            shortcutOpen: '打开 / 收起笔记',
           }),
           'dsh-notes: Chinese dictionary',
         )
@@ -3741,11 +3741,23 @@ window.__ModuleLoader__.load({
         // Ctrl+Alt+N opens the notes. The application's shortcut registry owns
         // the chord when it is present, so it appears in the shortcut reference
         // and can be rebound; otherwise a plain key listener does the same job.
-        const openNotes = () => {
+        /**
+         * One chord, two directions: the notes open if they are not the page on
+         * screen, and the column collapses when they already are. Anything else
+         * (another tab in the column, a collapsed column) opens the notes.
+         */
+        const toggleNotes = () => {
           try {
+            const active = typeof ctx.sidebarRight.active === 'function' ? ctx.sidebarRight.active() : undefined
+            const expanded = ctx.sidebarRight.isExpanded()
+            const kind = active?.kind
+            if (expanded && (kind === LIST_KIND || kind === NOTE_KIND)) {
+              ctx.sidebarRight.toggleExpanded()
+              return
+            }
             ctx.sidebarRight.openTab(LIST_KIND)
           } catch (error) {
-            // No Session on screen: there is no column to open into.
+            // No Session on screen: there is no column to open or collapse.
             console.warn('[dsh-notes] the shortcut found no Session:', error)
           }
         }
@@ -3771,7 +3783,7 @@ window.__ModuleLoader__.load({
                 },
                 regions: ['page', 'editable'],
                 modals: [],
-                resolve: () => ({ status: 'handled', run: openNotes }),
+                resolve: () => ({ status: 'handled', run: toggleNotes }),
               })
               shortcutBound = true
               ctx.effect(() => () => { dispose() })
@@ -3787,7 +3799,7 @@ window.__ModuleLoader__.load({
             if (!event.ctrlKey || !event.altKey || event.metaKey || event.shiftKey) return
             if (event.code !== 'KeyN') return
             event.preventDefault()
-            openNotes()
+            toggleNotes()
           }
           window.addEventListener('keydown', onKeyDown, true)
           return () => { window.removeEventListener('keydown', onKeyDown, true) }

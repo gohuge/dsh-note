@@ -1250,7 +1250,12 @@ window.__ModuleLoader__.load({
 .dsh-notes-code-select:focus{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
 .dsh-notes-rich{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 14px 48px;font-size:var(--dsh-content-font-size,14px);line-height:1.75;overflow-wrap:anywhere;outline:none;cursor:text;caret-color:var(--dsw-alias-label-primary)}
 .dsh-notes-rich:focus{outline:none}
-.dsh-notes-rich :is(h1,h2,h3,h4,h5,h6){margin:14px 0 6px}
+.dsh-notes-rich :is(h1,h2,h3,h4,h5,h6){margin:14px 0 6px;line-height:1.35}
+.dsh-notes-rich h1{font-size:1.5em;font-weight:650}
+.dsh-notes-rich h2{font-size:1.3em;font-weight:650}
+.dsh-notes-rich h3{font-size:1.15em;font-weight:600}
+.dsh-notes-rich h4{font-size:1.05em;font-weight:600}
+.dsh-notes-rich h5,.dsh-notes-rich h6{font-size:1em;font-weight:600}
 .dsh-notes-rich :is(ul,ol){margin:0 0 8px;padding-left:22px}
 .dsh-notes-rich table{border-collapse:collapse;table-layout:fixed;width:100%;margin:8px 0;font-size:inherit}
 .dsh-notes-rich :is(th,td){box-sizing:border-box;min-width:3em;padding:5px 8px;border:1px solid var(--dsw-alias-border-l1);vertical-align:top;text-align:left;overflow-wrap:anywhere}
@@ -3554,11 +3559,18 @@ window.__ModuleLoader__.load({
       const line = host.closest('div, p, li, h1, h2, h3, h4, h5, h6, blockquote')
       // Never convert the editor root itself: it holds the whole block.
       if (line === null || line === root || !root.contains(line)) return false
-      const text = line.textContent
-      const match = /^(#{1,6}|>|[-*+]|\d{1,9}[.)])\s$/.exec(text)
+      // A Chinese input method can produce full-width punctuation, and a title may
+      // already follow the marker (pasted, or typed faster than one input event).
+      const text = line.textContent.replace(/[＃＊＞－．０-９]/gu, (character) => {
+        const map = { '＃': '#', '＊': '*', '＞': '>', '－': '-', '．': '.' }
+        if (map[character] !== undefined) return map[character]
+        // Full-width digits sit exactly 0xFEE0 above their ASCII counterparts.
+        return String.fromCharCode(character.charCodeAt(0) - 0xFEE0)
+      })
+      const match = /^(#{1,6}|>|[-*+]|\d{1,9}[.)])\s+(.*)$/u.exec(text)
       if (match === null) return false
       const marker = match[1]
-      const rest = text.slice(match[0].length)
+      const rest = match[2]
       const doc = root.ownerDocument
       let replacement = null
       if (marker.startsWith('#')) {

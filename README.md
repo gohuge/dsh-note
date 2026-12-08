@@ -22,6 +22,7 @@ Selecting across paragraphs, deleting a range, merging paragraphs with Backspace
 5. Markdown markers, converted as you finish typing them:
    - at the start of a line, `# ` to `###### ` → heading; `- ` / `* ` / `+ ` → bulleted list; `1. ` (or `1)`) → numbered list; `> ` → quote
    - `**bold**` → bold; `*italic*` → italic; `` `code` `` → inline code
+   - **Full-width punctuation from an East Asian input method is accepted too**: `＃＃`, `＊`, `＞`, `－`, `．` and full-width digits are normalised first, and a title already sitting after the marker is kept (so typing or pasting `## Title` becomes a heading titled "Title").
 6. `Enter` inside a list continues it; `Enter` on an empty item ends the list and returns to a paragraph.
 7. **`Tab` indents**: inside a list it nests the item under the one above and `Shift+Tab` lifts it back (an empty nested item steps out on `Enter` first); inside a code block it inserts two spaces and `Shift+Tab` removes them; inside a table it still walks cells. The indentation is written into the Markdown (two spaces under `- a`) and survives a round trip.
 7. **Right-click format menu** (the Typora-style one): bold, italic, inline code, link, heading 1–3, paragraph, bulleted list, numbered list, quote, code block, **table**, divider, clear formatting. A command applies to the current selection and returns you to the text.

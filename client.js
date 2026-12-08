@@ -1199,10 +1199,9 @@ window.__ModuleLoader__.load({
 .dsh-notes-tree-action:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dsh-notes-tree-empty{padding:10px 8px;color:var(--dsw-alias-label-caption);font-size:13px;line-height:1.5}
 .dsh-notes-tree-path{display:block;color:var(--dsw-alias-label-caption);font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
-.dsh-notes-tree-foot{flex:none;display:flex;align-items:center;gap:4px;padding:4px 6px 8px;border-top:1px solid var(--dsw-alias-border-l1)}
 .dsh-notes-git{flex:none;display:flex;flex-direction:column;gap:4px;padding:6px;border-top:1px solid var(--dsw-alias-border-l1)}
 .dsh-notes-git-head{display:flex;align-items:center;gap:4px}
-.dsh-notes-git-gear{color:var(--dsw-alias-label-secondary)}
+.dsh-notes-git-gear,.dsh-notes-git-folder{color:var(--dsw-alias-label-secondary)}
 .dsh-notes-git-sync{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;height:26px;padding:0 8px;border:none;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-button-contrast-fill);color:var(--dsw-alias-label-primary-foreground);font:inherit;font-size:12px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .dsh-notes-git-sync:hover{opacity:.86}
 .dsh-notes-git-sync:disabled{cursor:default;opacity:.55}
@@ -1731,13 +1730,7 @@ window.__ModuleLoader__.load({
             searching ? t('searchNoMatch') : t('emptyTitle'))
           : rows),
 
-      h('div', { className: 'dsh-notes-tree-foot' },
-        h('button', {
-          type: 'button',
-          className: 'dsh-notes-btn',
-          onClick: () => { onNewNote(null) },
-        }, h(PlusIcon, null), h('span', null, t('newNote')))),
-
+      // The tree's own ＋ creates notes, so the footer no longer repeats it.
       h(GitSection, { t, store }),
 
       menu === undefined
@@ -1831,8 +1824,35 @@ window.__ModuleLoader__.load({
         }
       }
 
+      /** Show the notes' own resources in the desktop's file manager. */
+      const openResources = async () => {
+        if (busy) return
+        setBusy(true)
+        setStatus({ kind: 'busy', text: t('openingResources') })
+        try {
+          const answer = await callGit({ action: 'openFolder' })
+          if (answer !== null && typeof answer === 'object' && answer.ok === true) {
+            setStatus({ kind: 'ok', text: t('openedResources', { path: String(answer.value?.path ?? '') }) })
+          } else {
+            setStatus({ kind: 'error', text: String(answer?.error?.message ?? t('openResourcesFailed')) })
+          }
+        } catch (error) {
+          setStatus({ kind: 'error', text: error instanceof Error ? error.message : String(error) })
+        } finally {
+          setBusy(false)
+        }
+      }
+
       return h('div', { className: 'dsh-notes-git' },
         h('div', { className: 'dsh-notes-git-head' },
+          // Opening the resources does not depend on a repository.
+          h('button', {
+            type: 'button',
+            className: 'dsh-notes-iconbtn dsh-notes-git-folder',
+            'aria-label': t('openResources'),
+            title: t('openResources'),
+            onClick: () => { void openResources() },
+          }, h(FolderIcon, null)),
           h('button', {
             type: 'button',
             className: 'dsh-notes-git-sync',
@@ -3706,6 +3726,10 @@ window.__ModuleLoader__.load({
             gitFailed: 'The sync failed',
             gitEdit: 'Repository settings',
             gitRemove: 'Remove this repository',
+            openResources: 'Open the resources folder',
+            openingResources: 'Opening…',
+            openedResources: 'Opened {path}',
+            openResourcesFailed: 'Could not open the folder',
             gitCommitMessage: 'notes: sync {date}',
             shortcutOpen: 'Open or collapse notes',
           }),
@@ -3802,6 +3826,10 @@ window.__ModuleLoader__.load({
             gitFailed: '同步失败',
             gitEdit: '仓库设置',
             gitRemove: '移除这个仓库',
+            openResources: '打开资源目录',
+            openingResources: '正在打开…',
+            openedResources: '已打开 {path}',
+            openResourcesFailed: '打不开目录',
             gitCommitMessage: 'notes: sync {date}',
             shortcutOpen: '打开 / 收起笔记',
           }),

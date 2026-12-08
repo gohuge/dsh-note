@@ -187,6 +187,46 @@ async function putImage(payload) {
   return { ok: true, value: { name } }
 }
 
+/**
+ * Show the plugin's resources in the desktop's file manager. The directory is
+ * created first, so the button does something on a fresh install.
+ * @returns the opened path, or a failure when no opener exists.
+ */
+async function openResources() {
+  const directory = imagesDir()
+  await mkdir(directory, { recursive: true })
+  const [command, args] = process.platform === 'win32'
+    ? ['explorer.exe', [directory]]
+    : process.platform === 'darwin'
+      ? ['open', [directory]]
+      : ['xdg-open', [directory]]
+  const failureReason = await new Promise((resolve) => {
+    let settled = false
+    /** First answer wins: a spawn that works is not re-reported. */
+    const finish = (value) => {
+      if (settled) return
+      settled = true
+      resolve(value)
+    }
+    try {
+      const child = execFile(command, args, { windowsHide: true }, (error) => {
+        // `explorer.exe` exits non-zero even when it opens the folder, so only a
+        // missing executable means the button did nothing.
+        if (error !== null && error !== undefined && error.code === 'ENOENT') {
+          finish('No file manager could be started on this machine.')
+        }
+      })
+      child.unref?.()
+    } catch (error) {
+      finish(error instanceof Error ? error.message : String(error))
+    }
+    // A launch that has not failed within this window is treated as opened.
+    setTimeout(() => { finish(undefined) }, 400)
+  })
+  if (failureReason !== undefined) return failure(failureReason, 'notes/open-folder')
+  return { ok: true, value: { path: directory } }
+}
+
 /** `/notes-img/<name>` → the file inside the image directory, or undefined. */
 function imageFileOf(pathname) {
   if (!pathname.startsWith(`${IMAGE_ROUTE}/`)) return undefined
@@ -606,6 +646,7 @@ async function dispatch(payload) {
   if (payload.action === 'save') return save(payload)
   if (payload.action === 'sync') return sync(payload)
   if (payload.action === 'putImage') return putImage(payload)
+  if (payload.action === 'openFolder') return openResources()
   if (payload.action === 'forget') {
     // Removing the setting also drops the credential for that host.
     const repo = typeof payload.repo === 'string' ? payload.repo.trim() : ''

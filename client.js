@@ -904,9 +904,9 @@ window.__ModuleLoader__.load({
 .dsh-notes-iconbtn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;flex:none}
 .dsh-notes-iconbtn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dsh-notes-iconbtn:focus-visible{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
-.dsh-notes-tree{flex:none;width:186px;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--dsw-alias-border-l1);position:relative}
+.dsh-notes-tree{flex:none;width:200px;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--dsw-alias-border-l1);position:relative}
 .dsh-notes-tree-head{display:flex;align-items:center;gap:4px;flex:none;padding:6px 6px 4px 10px}
-.dsh-notes-tree-title{min-width:0;font-size:12px;font-weight:600;line-height:1;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsh-notes-tree-title{min-width:0;font-size:13px;font-weight:600;line-height:1;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsh-notes-search{display:flex;align-items:center;gap:5px;flex:none;margin:0 8px 4px;padding:0 7px;height:26px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);color:var(--dsw-alias-label-caption);background:var(--dsw-alias-bg-layer-1)}
 .dsh-notes-search:focus-within{border-color:var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}
 .dsh-notes-search-input{flex:1 1 auto;min-width:0;height:100%;padding:0;border:none;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;outline:none}
@@ -914,7 +914,7 @@ window.__ModuleLoader__.load({
 .dsh-notes-search-clear{flex:none;width:16px;height:16px;padding:0;border:none;border-radius:50%;background:transparent;color:var(--dsw-alias-label-caption);font:inherit;font-size:12px;line-height:1;cursor:pointer}
 .dsh-notes-search-clear:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dsh-notes-tree-rows{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:0;padding:0 6px 8px}
-.dsh-notes-tree-row{display:flex;align-items:center;gap:3px;flex:none;height:26px;padding:0 2px 0 4px;box-sizing:border-box;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1;text-align:left;cursor:pointer;width:100%}
+.dsh-notes-tree-row{display:flex;align-items:center;gap:4px;flex:none;height:29px;padding:0 3px 0 4px;box-sizing:border-box;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:1;text-align:left;cursor:pointer;width:100%}
 .dsh-notes-tree-row:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dsh-notes-tree-row[data-active="true"]{background:var(--dsw-alias-interactive-bg-hover-solid,var(--dsw-alias-interactive-bg-hover));color:var(--dsw-alias-label-primary);font-weight:600}
 .dsh-notes-tree-row[data-drop="true"]{outline:2px dashed var(--dsw-alias-border-selected);outline-offset:-2px}
@@ -923,12 +923,12 @@ window.__ModuleLoader__.load({
 .dsh-notes-tree-spacer{flex:none;width:14px}
 .dsh-notes-tree-icon{flex:none;display:inline-flex;align-items:center;color:var(--dsw-alias-label-caption)}
 .dsh-notes-tree-label{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dsh-notes-tree-count{flex:none;color:var(--dsw-alias-label-caption);font-size:11px;font-weight:400;padding-left:4px}
-.dsh-notes-tree-action{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:none;border-radius:4px;background:transparent;color:var(--dsw-alias-label-caption);cursor:pointer;opacity:0}
+.dsh-notes-tree-count{flex:none;color:var(--dsw-alias-label-caption);font-size:12px;font-weight:400;padding-left:4px}
+.dsh-notes-tree-action{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:none;border-radius:4px;background:transparent;color:var(--dsw-alias-label-caption);cursor:pointer;opacity:0}
 .dsh-notes-tree-row:hover .dsh-notes-tree-action,.dsh-notes-tree-row[data-menu="true"] .dsh-notes-tree-action{opacity:1}
 .dsh-notes-tree-action:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dsh-notes-tree-empty{padding:10px 8px;color:var(--dsw-alias-label-caption);font-size:12px;line-height:1.5}
-.dsh-notes-tree-path{display:block;color:var(--dsw-alias-label-caption);font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.dsh-notes-tree-empty{padding:10px 8px;color:var(--dsw-alias-label-caption);font-size:13px;line-height:1.5}
+.dsh-notes-tree-path{display:block;color:var(--dsw-alias-label-caption);font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .dsh-notes-tree-foot{flex:none;display:flex;align-items:center;gap:4px;padding:4px 6px 8px;border-top:1px solid var(--dsw-alias-border-l1)}
 .dsh-notes-git{flex:none;display:flex;flex-direction:column;gap:4px;padding:6px;border-top:1px solid var(--dsw-alias-border-l1)}
 .dsh-notes-git-head{display:flex;align-items:center;gap:4px}
@@ -937,9 +937,9 @@ window.__ModuleLoader__.load({
 .dsh-notes-git-sync:hover{opacity:.86}
 .dsh-notes-git-sync:disabled{cursor:default;opacity:.55}
 .dsh-notes-git-sync:focus-visible{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
-.dsh-notes-git-target{display:block;width:100%;padding:0;border:none;background:transparent;color:var(--dsw-alias-label-caption);font:inherit;font-size:10px;line-height:1.3;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;cursor:pointer}
+.dsh-notes-git-target{display:block;width:100%;padding:0;border:none;background:transparent;color:var(--dsw-alias-label-caption);font:inherit;font-size:11px;line-height:1.3;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;cursor:pointer}
 .dsh-notes-git-target:hover{color:var(--dsw-alias-label-secondary);text-decoration:underline}
-.dsh-notes-git-status{font-size:10px;line-height:1.35;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dsh-notes-git-status{font-size:11px;line-height:1.35;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dsh-notes-git-status[data-kind="ok"]{color:var(--dsw-alias-label-secondary)}
 .dsh-notes-git-status[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
 .dsh-notes-modal{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;isolation:isolate;background:rgba(0,0,0,.5);pointer-events:auto}
@@ -1142,6 +1142,12 @@ window.__ModuleLoader__.load({
 
       const menuItems = (kind, id, parentId) => {
         const items = []
+        // The blank area below the tree: the two things one can create.
+        if (kind === 'blank') {
+          items.push({ id: 'add-note', label: t('newNote'), run: () => { closeMenu(); onNewNote(null) } })
+          items.push({ id: 'add-folder', label: t('newFolder'), run: () => { closeMenu(); onNewFolder(null) } })
+          return items
+        }
         if (kind === 'folder') {
           items.push({ id: 'add-note', label: t('newNote'), run: () => { closeMenu(); onNewNote(id) } })
           items.push({ id: 'add-folder', label: t('newChildFolder'), run: () => { closeMenu(); onNewFolder(id) } })
@@ -1240,6 +1246,19 @@ window.__ModuleLoader__.load({
             if (isFolder) toggleFolder(id)
             else onSelect(id)
           },
+          // Right-click is the second way into the row actions, so a folder or
+          // a note can be renamed or deleted without hunting for the ⋯ button.
+          onContextMenu: (event) => {
+            if (isRenaming) return
+            event.preventDefault()
+            if (isFolder) {
+              const row = typeof event.currentTarget?.closest === 'function'
+                ? event.currentTarget.closest('.dsh-notes-tree-row')
+                : null
+              row?.focus?.({ preventScroll: true })
+            }
+            openMenu(event, kind, id, isFolder ? node.parentId : node.folderId)
+          },
           onKeyDown: (event) => {
             if (event.key !== 'Enter' && event.key !== ' ') return
             event.preventDefault()
@@ -1324,6 +1343,10 @@ window.__ModuleLoader__.load({
             tabIndex: 0,
             title: label,
             onClick: () => { onSelect(note.id) },
+            onContextMenu: (event) => {
+              event.preventDefault()
+              openMenu(event, 'note', note.id, note.folderId)
+            },
             onKeyDown: (event) => {
               if (event.key !== 'Enter' && event.key !== ' ') return
               event.preventDefault()
@@ -1406,7 +1429,16 @@ window.__ModuleLoader__.load({
             onClick: () => { setSearch('') },
           }, '×')),
 
-      h('div', { className: 'dsh-notes-tree-rows', role: 'tree', 'data-drop': dropTarget === 'root' ? 'true' : 'false' },
+      h('div', { className: 'dsh-notes-tree-rows', role: 'tree', 'data-drop': dropTarget === 'root' ? 'true' : 'false',
+        // Right-clicking the empty space creates rather than acting on a row.
+        onContextMenu: (event) => {
+          const blank = event.target === event.currentTarget
+            || (typeof event.target?.className === 'string' && event.target.className.includes('dsh-notes-tree-empty'))
+          if (!blank) return
+          event.preventDefault()
+          openMenu(event, 'blank', undefined, null)
+        },
+      },
         rows.length === 0
           ? h('div', { className: 'dsh-notes-tree-empty' },
             searching ? t('searchNoMatch') : t('emptyTitle'))

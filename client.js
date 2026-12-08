@@ -1250,7 +1250,7 @@ window.__ModuleLoader__.load({
 .dsh-notes-code-select:focus{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
 .dsh-notes-rich{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 14px 48px;font-size:var(--dsh-content-font-size,14px);line-height:1.75;overflow-wrap:anywhere;outline:none;cursor:text;caret-color:var(--dsw-alias-label-primary)}
 .dsh-notes-rich:focus{outline:none}
-.dsh-notes-rich :is(h1,h2,h3,h4,h5,h6){margin:14px 0 6px;line-height:1.35}
+.dsh-notes-rich :is(h1,h2,h3,h4,h5,h6){margin:14px 0 6px;line-height:1.35;min-height:1.35em}
 .dsh-notes-rich h1{font-size:1.5em;font-weight:650}
 .dsh-notes-rich h2{font-size:1.3em;font-weight:650}
 .dsh-notes-rich h3{font-size:1.15em;font-weight:600}
@@ -3593,12 +3593,23 @@ window.__ModuleLoader__.load({
         replacement = list
       }
       line.replaceWith(replacement)
-      const range = doc.createRange()
+      // A list converts into its first item; everything else into itself.
       const target = replacement.tagName.toLowerCase() === 'ul' || replacement.tagName.toLowerCase() === 'ol'
-        ? replacement.firstChild
+        ? (replacement.firstChild ?? replacement)
         : replacement
-      range.selectNodeContents(target ?? replacement)
-      range.collapse(false)
+      const range = doc.createRange()
+      if (rest === '') {
+        // Nothing followed the marker, so the new block is empty: an empty block
+        // has no line box to hold a caret, which is why the heading looked like
+        // it vanished. A placeholder gives the caret a place to sit, and it is
+        // trimmed away when the block is serialized.
+        target.append(doc.createElement('br'))
+        range.setStart(target, 0)
+        range.collapse(true)
+      } else {
+        range.selectNodeContents(target)
+        range.collapse(false)
+      }
       selection.removeAllRanges()
       selection.addRange(range)
       return true

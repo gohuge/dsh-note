@@ -2120,6 +2120,7 @@ window.__ModuleLoader__.load({
         if (root === null) return
         root.innerHTML = markdownToHtml(seededMarkdown.current)
         if (root.firstChild === null) root.innerHTML = '<p><br></p>'
+        ensureTrailingLine()
 
         const doc = root.ownerDocument
         const target = root.lastElementChild ?? root
@@ -2211,6 +2212,24 @@ window.__ModuleLoader__.load({
       }
 
       /**
+       * Keep one empty paragraph after a trailing block. Without it a note that
+       * ends in a code block, a table, or a list has nowhere to put the caret,
+       * so nothing can be typed after it.
+       */
+      const ensureTrailingLine = () => {
+        const root = rootRef.current
+        if (root === null) return
+        const last = root.lastElementChild
+        if (last === null) return
+        const tag = last.tagName.toLowerCase()
+        if (!['pre', 'table', 'ul', 'ol', 'blockquote', 'hr'].includes(tag)) return
+        const doc = root.ownerDocument
+        const paragraph = doc.createElement('p')
+        paragraph.append(doc.createElement('br'))
+        root.append(paragraph)
+      }
+
+      /**
        * Re-render one code block's tokens. The caret is never inside when this
        * runs, so replacing the block's HTML cannot move it.
        */
@@ -2258,7 +2277,9 @@ window.__ModuleLoader__.load({
         const rect = block.getBoundingClientRect()
         const surfaceRect = surface.getBoundingClientRect()
         setCodeBar({
-          left: Math.max(4, rect.left - surfaceRect.left),
+          // Anchored to the block's right edge: the left is where the code
+          // starts, and a panel there would sit on top of what is being read.
+          right: Math.max(4, surfaceRect.right - rect.right),
           top: Math.max(4, rect.top - surfaceRect.top - 30),
           language: normalizeLang(block.getAttribute('data-lang') ?? 'text'),
         })
@@ -2351,6 +2372,7 @@ window.__ModuleLoader__.load({
         if (composing.current) return
         applyRules()
         commit()
+        ensureTrailingLine()
         trackTable()
       }
 
@@ -2489,6 +2511,7 @@ window.__ModuleLoader__.load({
           trackCode()
         }
         commit()
+        ensureTrailingLine()
         closeMenu()
       }
 
@@ -2670,6 +2693,7 @@ window.__ModuleLoader__.load({
         }
 
         commit()
+        ensureTrailingLine()
         if (!table.isConnected) {
           tableRef.current = null
           setTableBar(undefined)
@@ -2746,7 +2770,7 @@ window.__ModuleLoader__.load({
           className: 'dsh-notes-code-tools',
           role: 'toolbar',
           'aria-label': t('codeLanguage'),
-          style: { left: codeBar.left, top: codeBar.top },
+          style: { right: codeBar.right, top: codeBar.top },
         },
         h('span', { className: 'dsh-notes-code-label' }, t('codeLanguage')),
         h('select', {

@@ -2929,25 +2929,37 @@ window.__ModuleLoader__.load({
               if (file !== null && file !== undefined) void insertImage(file)
               return
             }
-            // Rich clipboard content would smuggle foreign markup into a
-            // Markdown document; take the text and let the rules re-format it.
+            // Text is taken as plain text — foreign markup must not enter the
+            // document — but it is read as *Markdown*, so a pasted document keeps
+            // its headings, lists, quotes, code blocks and inline emphasis.
             event.preventDefault()
             const text = event.clipboardData?.getData('text/plain') ?? ''
             if (text === '') return
-            const selection = event.currentTarget.ownerDocument.getSelection()
+            const root = event.currentTarget
+            const doc = root.ownerDocument
+            const selection = doc.getSelection()
             if (selection === null || selection.rangeCount === 0) return
             const range = selection.getRangeAt(0)
             range.deleteContents()
-            const lines = text.replace(/\r\n?/g, '\n').split('\n')
-            const fragment = event.currentTarget.ownerDocument.createDocumentFragment()
-            lines.forEach((line, index) => {
-              if (index > 0) fragment.append(event.currentTarget.ownerDocument.createElement('br'))
-              fragment.append(event.currentTarget.ownerDocument.createTextNode(line))
-            })
-            range.insertNode(fragment)
-            range.collapse(false)
+
+            const parsed = markdownToHtml(text.replace(/\r\n?/g, '\n'))
+            // One plain paragraph is inserted inline, so pasting a sentence into
+            // a sentence does not split it; anything structured is inserted as
+            // blocks, which the browser splits the current paragraph around.
+            const single = /^<p>((?:(?!<\/?p>)[\s\S])*)<\/p>$/.exec(parsed)
+            const html = single !== null && !single[1].includes('<br>') ? single[1] : parsed
+            doc.execCommand('insertHTML', false, html)
+            const after = doc.getSelection()
+            if (after !== null && after.rangeCount > 0) {
+              const caret = after.getRangeAt(0)
+              caret.collapse(false)
+              selection.removeAllRanges()
+              selection.addRange(caret)
+            }
             commit()
+            ensureTrailingLine()
           },
+
           onKeyDown: (event) => {
             if (event.nativeEvent?.isComposing === true) return
             if (onShortcut(event)) return

@@ -75,6 +75,7 @@ Facts worth knowing:
 ## Images
 
 - **Paste to insert**: copy a screenshot or picture and press `Ctrl+V` in a note. The page posts the bytes to the Host, which writes them under **`$DSH_HOME/notes-git/images/`** (creating the directory when it is missing) and the image is inserted at the caret.
+- **Pasted Markdown text is parsed**: copy a Markdown document (a README's "common commands", say) and paste it into a note — headings, lists, quotes, code blocks, tables, dividers and inline bold/code all arrive as real formatting instead of plain lines carrying `#` and `*`. Structured content is inserted as blocks (the browser splits the paragraph around it); a single sentence or a line with inline markers is inserted in place, so it never breaks the sentence you were writing.
 - **Markdown holds a relative path**: a top-level note stores `![x](_img/name.png)`, a note in `Work/` stores `![x](../_img/name.png)`. Relative paths mean the `.md` file and its `_img/` directory still resolve after the notes are pushed to a Git repository.
 - **Display goes through a Host route**: images are served at `/notes-img/<name>` (authenticated like every other request), so the editor shows them without putting bytes into localStorage.
 - **Moving a note rewrites the paths**: drag a note into another folder and every `_img/` reference in its body is rebased to the new depth (`_img/` ↔ `../_img/` ↔ `../../_img/`), with no hand editing.

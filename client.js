@@ -958,7 +958,8 @@ window.__ModuleLoader__.load({
           }
           if (index < lines.length) index += 1
           const language = normalizeLang(FENCE.exec(line)?.[2] ?? '')
-          out.push(`<pre data-lang="${language}"><code>${highlightCode(body.join('\n'), language)}</code></pre>`)
+          const code = body.join('\n')
+          out.push(`<pre data-lang="${language}"><code>${code === '' ? '<br>' : highlightCode(code, language)}</code></pre>`)
           continue
         }
 
@@ -1211,7 +1212,7 @@ window.__ModuleLoader__.load({
 .dsh-notes-rich :is(th,td):empty{min-height:1.75em}
 .dsh-notes-rich thead tr:first-child th{border-top-width:1px}
 .dsh-notes-rich blockquote{margin:8px 0;padding-left:12px;border-left:2px solid var(--dsw-alias-border-l2)}
-.dsh-notes-rich pre{margin:8px 0;padding:10px 12px;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-markdown-code-block,var(--dsw-alias-bg-layer-2));overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.dsh-notes-rich pre{margin:8px 0;min-height:1.75em;padding:10px 12px;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-markdown-code-block,var(--dsw-alias-bg-layer-2));overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
 .dsh-notes-rich pre code{font:inherit;color:var(--dsw-alias-label-secondary);white-space:pre}
 .dsh-notes-rich .dsh-tok-comment{color:var(--dsw-alias-label-caption);font-style:italic}
 .dsh-notes-rich .dsh-tok-keyword{color:var(--dsw-alias-state-done-primary)}
@@ -2224,7 +2225,8 @@ window.__ModuleLoader__.load({
           block.textContent = ''
           block.append(code)
         }
-        const html = highlightCode(block.textContent, language)
+        const source = block.textContent.replace(/\n$/, '')
+        const html = source === '' ? '<br>' : highlightCode(source, language)
         if (code.innerHTML !== html) code.innerHTML = html
       }
 
@@ -2262,14 +2264,30 @@ window.__ModuleLoader__.load({
         })
       }
 
-      /** Switch the caret's block to another language, and recolour it. */
+      /**
+       * Switch the caret's block to another language, recolour it, and put the
+       * caret back inside: choosing from the picker moves focus out of the
+       * editor, and typing should continue where it was.
+       */
       const setCodeLanguage = (language) => {
         const block = codeRef.current
         if (block === null) return
-        block.setAttribute('data-lang', normalizeLang(language))
+        const chosen = normalizeLang(language)
+        block.setAttribute('data-lang', chosen)
         refreshCode(block)
         commit()
-        setCodeBar((current) => (current === undefined ? current : { ...current, language: normalizeLang(language) }))
+        const root = rootRef.current
+        if (root !== null) {
+          root.focus({ preventScroll: true })
+          const doc = root.ownerDocument
+          const range = doc.createRange()
+          range.selectNodeContents(block)
+          range.collapse(false)
+          const selection = doc.getSelection()
+          selection?.removeAllRanges()
+          selection?.addRange(range)
+        }
+        setCodeBar((current) => (current === undefined ? current : { ...current, language: chosen }))
       }
 
       useEffect(() => {
@@ -2297,8 +2315,13 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const root = rootRef.current
         if (root === null) return undefined
-        const onBlur = () => {
+        const onBlur = (event) => {
           for (const block of root.querySelectorAll('pre')) refreshCode(block)
+          // Focus moving into the language picker must not close it: that is a
+          // normal part of choosing a language.
+          const next = event?.relatedTarget
+          if (next !== null && next !== undefined && typeof next.closest === 'function'
+            && next.closest('.dsh-notes-code-tools') !== null) return
           setCodeBar(undefined)
         }
         root.addEventListener('blur', onBlur)
@@ -2401,6 +2424,20 @@ window.__ModuleLoader__.load({
         selection.addRange(range)
       }
 
+      // The picker closes when a press lands outside it and outside its block.
+      useEffect(() => {
+        if (codeBar === undefined) return undefined
+        const onDown = (event) => {
+          const target = event.target
+          if (!(target instanceof Element)) return
+          if (target.closest('.dsh-notes-code-tools') !== null) return
+          if (target.closest('pre') !== null) return
+          setCodeBar(undefined)
+        }
+        window.addEventListener('pointerdown', onDown, true)
+        return () => { window.removeEventListener('pointerdown', onDown, true) }
+      }, [codeBar])
+
       /**
        * Insert a code block with a default language, then put the caret in it so
        * the language picker appears immediately.
@@ -2410,19 +2447,44 @@ window.__ModuleLoader__.load({
         if (root === null) return
         const doc = root.ownerDocument
         root.focus({ preventScroll: true })
-        try {
-          doc.execCommand('styleWithCSS', false, false)
-          doc.execCommand('formatBlock', false, '<pre>')
-        } catch {
-          // A refused command leaves the note untouched.
+        /** The block around the caret, if the command actually produced one. */
+        const blockAtCaret = () => {
+          const selection = doc.getSelection()
+          const anchor = selection?.anchorNode ?? null
+          const host = anchor === null ? null : (anchor.nodeType === 3 ? anchor.parentNode : anchor)
+          const block = typeof host?.closest === 'function' ? host.closest('pre') : null
+          return block !== null && root.contains(block) ? block : null
         }
-        const selection = doc.getSelection()
-        const anchor = selection?.anchorNode ?? null
-        const host = anchor === null ? null : (anchor.nodeType === 3 ? anchor.parentNode : anchor)
-        const block = typeof host?.closest === 'function' ? host.closest('pre') : null
-        if (block !== null && root.contains(block)) {
+
+        let block = blockAtCaret()
+        if (block === null) {
+          try {
+            doc.execCommand('styleWithCSS', false, false)
+            doc.execCommand('formatBlock', false, 'pre')
+          } catch {
+            // A refused command leaves the note untouched.
+          }
+          block = blockAtCaret()
+        }
+        // Whatever the engine did, a block with a default language is the promise.
+        if (block === null) {
+          try {
+            doc.execCommand('insertHTML', false, '<pre data-lang="text"><code><br></code></pre>')
+          } catch {
+            // Nothing inserted: leave the note alone rather than half-apply.
+          }
+          block = blockAtCaret()
+        }
+        if (block !== null) {
           if (block.getAttribute('data-lang') === null) block.setAttribute('data-lang', 'text')
           refreshCode(block)
+          // Put the caret inside the block so typing starts in it.
+          const range = doc.createRange()
+          range.selectNodeContents(block)
+          range.collapse(false)
+          const selection = doc.getSelection()
+          selection?.removeAllRanges()
+          selection?.addRange(range)
           codeRef.current = block
           trackCode()
         }

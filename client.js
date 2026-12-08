@@ -1828,11 +1828,12 @@ window.__ModuleLoader__.load({
       const openResources = async () => {
         if (busy) return
         setBusy(true)
-        setStatus({ kind: 'busy', text: t('openingResources') })
         try {
           const answer = await callGit({ action: 'openFolder' })
+          // Success stays silent: the window that appears is the answer, and a
+          // status line under the buttons would shift the layout for nothing.
           if (answer !== null && typeof answer === 'object' && answer.ok === true) {
-            setStatus({ kind: 'ok', text: t('openedResources', { path: String(answer.value?.path ?? '') }) })
+            setStatus(undefined)
           } else {
             setStatus({ kind: 'error', text: String(answer?.error?.message ?? t('openResourcesFailed')) })
           }
@@ -3727,8 +3728,6 @@ window.__ModuleLoader__.load({
             gitEdit: 'Repository settings',
             gitRemove: 'Remove this repository',
             openResources: 'Open the notes folder',
-            openingResources: 'Opening…',
-            openedResources: 'Opened {path}',
             openResourcesFailed: 'Could not open the folder',
             gitCommitMessage: 'notes: sync {date}',
             shortcutOpen: 'Open or collapse notes',
@@ -3827,8 +3826,6 @@ window.__ModuleLoader__.load({
             gitEdit: '仓库设置',
             gitRemove: '移除这个仓库',
             openResources: '打开笔记目录',
-            openingResources: '正在打开…',
-            openedResources: '已打开 {path}',
             openResourcesFailed: '打不开目录',
             gitCommitMessage: 'notes: sync {date}',
             shortcutOpen: '打开 / 收起笔记',

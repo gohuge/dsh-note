@@ -2206,7 +2206,9 @@ window.__ModuleLoader__.load({
         const tableRect = table.getBoundingClientRect()
         const surfaceRect = surface.getBoundingClientRect()
         setTableBar({
-          left: Math.max(4, tableRect.left - surfaceRect.left),
+          // Anchored to the table's right edge, like the code-block picker: the
+          // left is where the first column's text is.
+          right: Math.max(4, surfaceRect.right - tableRect.right),
           top: Math.max(4, tableRect.top - surfaceRect.top - 30),
         })
       }
@@ -2749,7 +2751,7 @@ window.__ModuleLoader__.load({
           className: 'dsh-notes-table-tools',
           role: 'toolbar',
           'aria-label': t('tableTools'),
-          style: { left: tableBar.left, top: tableBar.top },
+          style: { right: tableBar.right, top: tableBar.top },
           onMouseDown: (event) => {
             // Keep the caret in its cell: the command needs that selection.
             event.preventDefault()

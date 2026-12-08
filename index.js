@@ -56,7 +56,14 @@ function git(args, cwd, options = {}) {
       timeout: GIT_TIMEOUT_MS,
       windowsHide: true,
       maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: '0',
+        // There is no terminal behind a click: an SSH passphrase prompt would
+        // hang until the timeout. Batch mode fails at once with a real message,
+        // and a key held by ssh-agent still works.
+        GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? 'ssh -o BatchMode=yes',
+      },
     }, (error, stdout, stderr) => {
       const code = error === null || error === undefined
         ? 0
@@ -228,7 +235,11 @@ async function resolveRepo(repo) {
 async function currentBranch(root) {
   const branch = await git(['rev-parse', '--abbrev-ref', 'HEAD'], root)
   const name = branch.code === 0 ? branch.stdout : ''
-  return name === 'HEAD' ? '' : name
+  if (name !== '' && name !== 'HEAD') return name
+  // A repository with no commit yet has an unborn HEAD: `rev-parse` fails, but
+  // the symbolic ref still names the branch the first commit will land on.
+  const symbolic = await git(['symbolic-ref', '--short', 'HEAD'], root)
+  return symbolic.code === 0 ? symbolic.stdout : ''
 }
 
 /**
@@ -548,6 +559,9 @@ export function apply(ctx) {
         }
       },
     )
+    // A one-line trace makes "the page says the endpoint is missing" diagnosable
+    // from the Host log without guessing which half is stale.
+    console.info(`[dsh-notes] Git endpoint ready at ${CHANNEL}/${ENDPOINT}`)
     sub.effect(function* registerGitEndpoint() {
       yield () => {
         void Promise.resolve(dispose()).catch((error) => {

@@ -56,6 +56,13 @@ Facts worth knowing:
 - Commits use the repository's `user.name` / `user.email`; when they are unset, `DSH Notes <dsh-notes@localhost>` is supplied for that one commit instead of changing any configuration.
 - The page calls a host endpoint on this plugin's own RPC channel (`/notes-git`, endpoint `git`) and `git` runs on the host machine; only this machine's authenticated owner peer can reach it. The shared `/api` channel is not used because it accepts exactly one interceptor and the API gateway owns it.
 
+### When something fails
+
+- **"The Host half of this plugin is not loaded" / `HTTP 404` or `405`**: the page is newer than the Host process. **Restart DSH once** — a page reload is not enough. The settings are kept.
+- **`Cannot reach the repository`**: a wrong address, no network, or a private repository without a token. With an SSH URL, make sure `ssh-agent` already holds the key: the plugin's git calls run with `BatchMode=yes` and will not stop to ask for a passphrase.
+- **An empty repository**: the test says so, and the first *Commit and push* creates the branch, commits, and pushes.
+- **`git pull failed`**: the local branch and the remote have diverged. Resolve it in the repository by hand, then press the button again.
+
 ## Where the data lives
 
 Only in **this browser's localStorage**: `dsh-notes/v2`, holding `{ version, folders, notes }` — both are flat arrays, and `parentId` / `folderId` carry the hierarchy. Display state (which note is open, which folders are folded, live or source) lives in `dsh-notes/ui/v2`; the Git setting (repository, branch, folder, username) lives in `dsh-notes/git/v1` — **never the password**.

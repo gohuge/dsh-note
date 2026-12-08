@@ -1617,7 +1617,9 @@ window.__ModuleLoader__.load({
               kind: 'ok',
               text: value.kind === 'local'
                 ? t('gitTestLocal', { branch: value.branch === '' ? '—' : value.branch })
-                : t('gitTestRemote', { n: (value.branches ?? []).length }),
+                : (value.branches ?? []).length === 0
+                  ? t('gitTestEmpty')
+                  : t('gitTestRemote', { n: value.branches.length }),
             })
           } else {
             setChecked(false)
@@ -3007,7 +3009,9 @@ window.__ModuleLoader__.load({
             gitTesting: 'Testing…',
             gitTestLocal: 'Works: a Git work tree on {branch}',
             gitTestRemote: 'Works: {n} branches reachable',
+            gitTestEmpty: 'Works: the repository is empty; the first sync creates the branch',
             gitTestFailed: 'The test failed',
+            gitHostMissing: 'The Host half of this plugin is not loaded — restart DSH once, then reload the page. The repository settings are kept.',
             gitNeedTest: 'Test the connection before saving',
             gitSync: 'Commit and push',
             gitSyncHint: 'Pull, write every note, commit, push',
@@ -3099,7 +3103,9 @@ window.__ModuleLoader__.load({
             gitTesting: '测试中…',
             gitTestLocal: '可用：{branch} 分支的 Git 仓库',
             gitTestRemote: '可用：能访问到 {n} 个分支',
+            gitTestEmpty: '可用：空仓库，首次同步会创建分支',
             gitTestFailed: '测试失败',
+            gitHostMissing: '插件的宿主端没有加载 —— 重启一次 DSH 再刷新页面。仓库设置会保留。',
             gitNeedTest: '请先测试连接再保存',
             gitSync: '提交推送',
             gitSyncHint: '拉取、写入全部笔记、提交、推送',
@@ -3136,13 +3142,19 @@ window.__ModuleLoader__.load({
               try {
                 return await rpc.call('/notes-git', 'git', payload)
               } catch (error) {
+                const text = error instanceof Error ? error.message : String(error)
+                const status = /HTTP (\d{3})/.exec(text)?.[1]
+                // The page is newer than the Host half, or the Host half was
+                // never activated: say so instead of showing a bare status code.
+                if (status === '404' || status === '405') {
+                  return {
+                    ok: false,
+                    error: { code: 'notes/git-host-missing', message: t('gitHostMissing'), details: {} },
+                  }
+                }
                 return {
                   ok: false,
-                  error: {
-                    code: 'notes/git-unreachable',
-                    message: error instanceof Error ? error.message : String(error),
-                    details: {},
-                  },
+                  error: { code: 'notes/git-unreachable', message: text, details: {} },
                 }
               }
             }

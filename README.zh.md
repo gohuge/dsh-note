@@ -58,7 +58,8 @@
 
 ### 出问题时
 
-- **提示「插件的宿主端没有加载」/ 弹 `HTTP 404` 或 `405`**：说明页面已经是新版、但 DSH 进程里还是旧的宿主代码。**重启一次 DSH**（不是刷新页面）即可；设置会保留。
+- **提示「插件的宿主端没有加载」/ 弹 `HTTP 404` 或 `405`**：说明页面已经是新版、但 DSH 进程里还是旧的宿主代码，或者宿主端没拿到它需要的服务。**重启一次 DSH**（不是刷新页面）即可；设置会保留。
+- 如果重启后依旧如此，看 **`$DSH_HOME/notes-git/host.log`**（未设 `DSH_HOME` 时是 `~/.dsh/notes-git/host.log`）：宿主半边每走一步都往这里写一行——`apply() called`、`connection service ready`、`endpoint registered at /notes-git/git`，或者失败原因（`rpc.handle failed: …`、`connection.admit missing`）。最后几行就足以定位。
 - **提示 `Cannot reach the repository`**：地址写错、网络不通，或私有仓库没给令牌。用 SSH 地址时请确保 `ssh-agent` 里已有对应私钥——插件的 `git` 调用是 `BatchMode=yes`，不会弹出密码短语输入。
 - **空仓库**：测试会显示「空仓库，首次同步会创建分支」；第一次「提交推送」会建分支、提交并推上去。
 - **提示 `git pull failed`**：本地分支和远端分叉了。先手动在仓库里处理，再回来点同步。

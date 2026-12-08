@@ -58,7 +58,8 @@ Facts worth knowing:
 
 ### When something fails
 
-- **"The Host half of this plugin is not loaded" / `HTTP 404` or `405`**: the page is newer than the Host process. **Restart DSH once** — a page reload is not enough. The settings are kept.
+- **"The Host half of this plugin is not loaded" / `HTTP 404` or `405`**: the page is newer than the Host process, or the Host half could not reach the service it serves from. **Restart DSH once** — a page reload is not enough. The settings are kept.
+- If that does not help, read **`$DSH_HOME/notes-git/host.log`** (`~/.dsh/notes-git/host.log` when `DSH_HOME` is unset): the Host half writes one line per step — `apply() called`, `connection service ready`, `endpoint registered at /notes-git/git` — or the reason it stopped (`rpc.handle failed: …`, `connection.admit missing`). The last few lines identify the cause.
 - **`Cannot reach the repository`**: a wrong address, no network, or a private repository without a token. With an SSH URL, make sure `ssh-agent` already holds the key: the plugin's git calls run with `BatchMode=yes` and will not stop to ask for a passphrase.
 - **An empty repository**: the test says so, and the first *Commit and push* creates the branch, commits, and pushes.
 - **`git pull failed`**: the local branch and the remote have diverged. Resolve it in the repository by hand, then press the button again.

@@ -12,6 +12,7 @@
  * repositories, and every git call reads it through `credential.helper`.
  */
 import { execFile } from 'node:child_process'
+import { appendFileSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { access, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -541,33 +542,156 @@ async function dispatch(payload) {
   return failure(`Unknown action: ${String(payload.action)}`, 'notes/git-bad-request')
 }
 
-export function apply(ctx) {
-  // The service arrives with the browser transport; until then the page simply
-  // reports that Git is unavailable.
-  if (typeof ctx.inject !== 'function') return
-  ctx.inject(['connection'], (sub) => {
-    const dispose = sub.connection.rpc.handle(
-      CHANNEL,
-      async (endpoint, payload) => {
-        if (endpoint !== ENDPOINT) {
-          return failure(`Unknown endpoint: ${String(endpoint)}`, 'notes/git-bad-request')
-        }
-        try {
-          return await dispatch(payload)
-        } catch (error) {
-          return failure(error instanceof Error ? error.message : String(error), 'notes/git-internal')
-        }
-      },
-    )
-    // A one-line trace makes "the page says the endpoint is missing" diagnosable
-    // from the Host log without guessing which half is stale.
-    console.info(`[dsh-notes] Git endpoint ready at ${CHANNEL}/${ENDPOINT}`)
-    sub.effect(function* registerGitEndpoint() {
-      yield () => {
+/**
+ * Trace what this half does, into the plugin's own storage. A Host plugin that
+ * silently never registers is otherwise invisible: there is no terminal behind
+ * the window, and the browser can only report that the endpoint is missing.
+ * @param line - one fact, with no repository content or credentials.
+ */
+function trace(line) {
+  try {
+    const dir = path.join(storageRoot())
+    mkdirSync(dir, { recursive: true })
+    const file = path.join(dir, 'host.log')
+    let size = 0
+    try {
+      size = statSync(file).size
+    } catch {
+      size = 0
+    }
+    // Keep the file small; it is a diagnostic, not an audit log.
+    if (size > 64 * 1024) rmSync(file, { force: true })
+    appendFileSync(file, `${new Date().toISOString()} ${line}\n`, 'utf8')
+  } catch {
+    // Diagnostics must never take the plugin down.
+  }
+}
+
+/** The Host plugin's identity and the one service it needs before it can serve. */
+export const name = 'dsh-notes'
+export const inject = ['connection']
+
+/** Set once the endpoint is live, so neither path can register twice. */
+let registered = false
+
+/**
+ * Last-resort transport: speak the same envelope straight from a web route when
+ * the Connection RPC registry cannot take the channel (a composition may expose
+ * the web server without a usable RPC surface). Authentication still goes
+ * through the Connection service, so only this machine's browser can call it.
+ */
+function serveViaWeb(ctx, connection) {
+  const server = ctx.webServer
+  if (server === undefined || typeof server.register !== 'function') {
+    trace('no ctx.webServer for the fallback')
+    return false
+  }
+  const route = {
+    kind: 'prefix',
+    path: CHANNEL,
+    handler: async (request, response) => {
+      const admission = connection.admit({ headers: request.headers })
+      if ('rejection' in admission) {
+        response.writeHead(admission.rejection)
+        response.end(admission.rejection === 401 ? 'unauthorized' : 'forbidden')
+        return
+      }
+      const chunks = []
+      for await (const chunk of request) chunks.push(chunk)
+      let envelope
+      try {
+        envelope = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+      } catch {
+        response.writeHead(400, { 'content-type': 'text/plain' })
+        response.end('body is not JSON')
+        return
+      }
+      let result
+      try {
+        result = envelope?.method === ENDPOINT
+          ? await dispatch(envelope.payload)
+          : failure(`Unknown endpoint: ${String(envelope?.method)}`, 'notes/git-bad-request')
+      } catch (error) {
+        result = failure(error instanceof Error ? error.message : String(error), 'notes/git-internal')
+      }
+      const body = JSON.stringify({ type: 'server-response', rpcId: envelope?.rpcId, result })
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(body)
+    },
+  }
+  const dispose = server.register(route)
+  registered = true
+  trace(`endpoint registered at ${CHANNEL}/${ENDPOINT} (web fallback)`)
+  ctx.effect(() => () => {
+    void Promise.resolve(dispose?.()).catch((error) => {
+      console.warn('[dsh-notes] releasing the git route failed:', error)
+    })
+  })
+  return true
+}
+
+function serve(ctx, connection) {
+  if (registered) return
+  if (typeof connection?.rpc?.handle === 'function') {
+    try {
+      const dispose = connection.rpc.handle(
+        CHANNEL,
+        async (endpoint, payload) => {
+          if (endpoint !== ENDPOINT) {
+            return failure(`Unknown endpoint: ${String(endpoint)}`, 'notes/git-bad-request')
+          }
+          try {
+            return await dispatch(payload)
+          } catch (error) {
+            return failure(error instanceof Error ? error.message : String(error), 'notes/git-internal')
+          }
+        },
+      )
+      registered = true
+      trace(`endpoint registered at ${CHANNEL}/${ENDPOINT}`)
+      console.info(`[dsh-notes] Git endpoint ready at ${CHANNEL}/${ENDPOINT}`)
+      ctx.effect(() => () => {
         void Promise.resolve(dispose()).catch((error) => {
           console.warn('[dsh-notes] releasing the git channel failed:', error)
         })
+      })
+      return
+    } catch (error) {
+      trace(`rpc.handle failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  } else {
+    trace(`connection.rpc.handle missing: ${Object.keys(connection?.rpc ?? {}).join(',') || 'no rpc'}`)
+  }
+  if (typeof connection?.admit !== 'function') {
+    trace('connection.admit missing; the web fallback cannot authenticate')
+    return
+  }
+  try {
+    serveViaWeb(ctx, connection)
+  } catch (error) {
+    trace(`web fallback failed: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+export function apply(ctx) {
+  trace('apply() called')
+  // With `inject` declared the service is present here; the lazy fallback below
+  // covers a composition that resolves it later.
+  try {
+    serve(ctx, ctx.connection)
+  } catch (error) {
+    trace(`direct registration failed: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (!registered && typeof ctx.inject === 'function') {
+    ctx.inject(['connection'], (sub) => {
+      trace('connection service ready (lazy)')
+      try {
+        serve(ctx, sub.connection)
+      } catch (error) {
+        trace(`lazy registration failed: ${error instanceof Error ? error.message : String(error)}`)
+        console.warn('[dsh-notes] git endpoint registration failed:', error)
       }
     })
-  })
+  }
+  trace(`apply() finished, registered=${registered}`)
 }

@@ -13,7 +13,7 @@
  */
 import { execFile } from 'node:child_process'
 import { appendFileSync, mkdirSync, rmSync, statSync } from 'node:fs'
-import { access, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { access, copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -26,6 +26,23 @@ const CHANNEL = '/notes-git'
 
 /** Endpoints on that channel. */
 const ENDPOINT = 'git'
+
+/** Paste-inserted images: one flat directory, served and mirrored from here. */
+const IMAGE_ROUTE = '/notes-img'
+
+/** How large one pasted image may be before the page is told to refuse it. */
+const MAX_IMAGE_BYTES = 24 * 1024 * 1024
+
+/** Types an image may declare; anything else is refused, not guessed. */
+const IMAGE_TYPES = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
+  '.svg': 'image/svg+xml',
+}
 
 /** Written beside the notes so files this plugin stopped producing are removed. */
 const MANIFEST = '.dsh-notes-manifest.json'
@@ -135,6 +152,49 @@ function storageRoot() {
 /** The credential store this plugin owns; never inside a repository. */
 function credentialsFile() {
   return path.join(storageRoot(), '.credentials')
+}
+
+/** Where pasted images live, independent of any repository. */
+function imagesDir() {
+  return path.join(storageRoot(), 'images')
+}
+
+/** A fresh, collision-free file name that keeps the original extension. */
+function imageName(extension) {
+  const stamp = Date.now().toString(36)
+  const random = Math.random().toString(36).slice(2, 8)
+  return `${stamp}-${random}${extension}`
+}
+
+/**
+ * Store one pasted image.
+ * @param payload - `{ data }`: base64 bytes and an optional file name.
+ * @returns the stored name, or a failure the page can show.
+ */
+async function putImage(payload) {
+  const data = typeof payload?.data === 'string' ? payload.data : ''
+  if (data === '') return failure('The image had no data.', 'notes/image-empty')
+  const raw = Buffer.from(data, 'base64')
+  if (raw.length === 0) return failure('The image had no data.', 'notes/image-empty')
+  if (raw.length > MAX_IMAGE_BYTES) {
+    return failure(`The image is larger than ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)} MB.`, 'notes/image-too-large')
+  }
+  const wanted = path.extname(String(payload?.name ?? '')).toLowerCase()
+  const extension = Object.hasOwn(IMAGE_TYPES, wanted) ? wanted : '.png'
+  const name = imageName(extension)
+  await mkdir(imagesDir(), { recursive: true })
+  await writeFile(path.join(imagesDir(), name), raw)
+  return { ok: true, value: { name } }
+}
+
+/** `/notes-img/<name>` → the file inside the image directory, or undefined. */
+function imageFileOf(pathname) {
+  if (!pathname.startsWith(`${IMAGE_ROUTE}/`)) return undefined
+  const name = decodeURIComponent(pathname.slice(IMAGE_ROUTE.length + 1))
+  // One flat directory: a name with a separator or a dot-dot is not ours.
+  if (name === '' || name.includes('/') || name.includes('\\') || name.includes('..')) return undefined
+  if (!Object.hasOwn(IMAGE_TYPES, path.extname(name).toLowerCase())) return undefined
+  return path.join(imagesDir(), name)
 }
 
 function slugOf(repo) {
@@ -488,6 +548,18 @@ async function sync(payload) {
   const stamped = typeof payload.message === 'string' && payload.message.trim() !== ''
     ? payload.message.trim()
     : `notes: sync ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`
+  // Images travel with the notes they belong to.
+  const images = await readdir(imagesDir()).catch(() => [])
+  if (images.length > 0) {
+    const target = path.join(base, '_img')
+    await mkdir(target, { recursive: true })
+    for (const name of images) {
+      if (!Object.hasOwn(IMAGE_TYPES, path.extname(name).toLowerCase())) continue
+      await copyFile(path.join(imagesDir(), name), path.join(target, name))
+    }
+    steps.push(`mirrored ${images.length} image${images.length === 1 ? '' : 's'}`)
+  }
+
   const committed = await commit(root, directory, stamped)
   if (committed.ok !== true) return committed
   steps.push(committed.value.committed ? `commit ${committed.value.sha}` : 'commit: nothing to commit')
@@ -533,6 +605,7 @@ async function dispatch(payload) {
   if (payload.action === 'test') return test(payload)
   if (payload.action === 'save') return save(payload)
   if (payload.action === 'sync') return sync(payload)
+  if (payload.action === 'putImage') return putImage(payload)
   if (payload.action === 'forget') {
     // Removing the setting also drops the credential for that host.
     const repo = typeof payload.repo === 'string' ? payload.repo.trim() : ''
@@ -580,6 +653,9 @@ export const inject = ['connection', 'webServer']
 
 /** Set once the endpoint is live, so neither path can register twice. */
 let registered = false
+
+/** Set once the image route is live. */
+let imagesServed = false
 
 /**
  * Last-resort transport: speak the same envelope straight from a web route when
@@ -637,7 +713,70 @@ function serveViaWeb(ctx, connection) {
   return true
 }
 
+/**
+ * Serve stored images to the page. A plain `<img src>` request carries the
+ * same cookie as every other request, so the Connection service authenticates
+ * it like any other call from this browser.
+ */
+function serveImages(ctx, connection) {
+  const server = ctx.webServer
+  if (server === undefined || typeof server.register !== 'function') {
+    trace('no ctx.webServer for the image route')
+    return false
+  }
+  const route = {
+    kind: 'prefix',
+    path: IMAGE_ROUTE,
+    handler: async (request, response) => {
+      const admission = connection.admit({ headers: request.headers })
+      if ('rejection' in admission) {
+        response.writeHead(admission.rejection)
+        response.end(admission.rejection === 401 ? 'unauthorized' : 'forbidden')
+        return
+      }
+      const file = imageFileOf(new URL(request.url ?? '/', 'http://localhost').pathname)
+      if (file === undefined) {
+        response.writeHead(404)
+        response.end('not found')
+        return
+      }
+      let bytes
+      try {
+        bytes = await readFile(file)
+      } catch {
+        response.writeHead(404)
+        response.end('not found')
+        return
+      }
+      response.writeHead(200, {
+        'content-type': IMAGE_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
+        'content-length': String(bytes.length),
+        // A pasted file never changes under its name.
+        'cache-control': 'private, max-age=31536000, immutable',
+      })
+      response.end(bytes)
+    },
+  }
+  const dispose = server.register(route)
+  trace(`image route registered at ${IMAGE_ROUTE}`)
+  ctx.effect(() => () => {
+    void Promise.resolve(dispose?.()).catch((error) => {
+      console.warn('[dsh-notes] releasing the image route failed:', error)
+    })
+  })
+  return true
+}
+
 function serve(ctx, connection) {
+  if (!imagesServed && typeof connection?.admit === 'function') {
+    imagesServed = true
+    try {
+      serveImages(ctx, connection)
+    } catch (error) {
+      imagesServed = false
+      trace(`image route failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
   if (registered) return
   if (typeof connection?.rpc?.handle === 'function') {
     try {

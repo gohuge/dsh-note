@@ -334,6 +334,20 @@ window.__ModuleLoader__.load({
       return gitCall(payload)
     }
 
+    /** How many folders deep a note sits, i.e. how far `_img/` is from it. */
+    function folderDepth(folders, folderId) {
+      return folderPath(folders, folderId).length
+    }
+
+    /**
+     * Rewrite the `_img/` references of a note that moved: the stored path is
+     * relative to the note, so a new depth needs a new number of `../`.
+     */
+    function rebaseImages(body, depth) {
+      const prefix = '../'.repeat(depth)
+      return String(body).replace(/(\]\()(?:\.\.\/)*_img\//g, `$1${prefix}_img/`)
+    }
+
     /** A folder or note name that is safe as one path segment. */
     function fileSegment(raw, fallback) {
       const cleaned = String(raw ?? '')
@@ -561,7 +575,9 @@ window.__ModuleLoader__.load({
     function moveNoteTo(id, folderId) {
       const note = currentStore.notes.find((item) => item.id === id)
       if (note === undefined || note.folderId === folderId) return
-      updateNote(id, { folderId })
+      // The image path is relative to the note, so moving it rewrites the path.
+      const depth = folderDepth(currentStore.folders, folderId)
+      updateNote(id, { folderId, body: rebaseImages(note.body, depth), updatedAt: note.updatedAt })
     }
 
     function moveFolderTo(id, parentId) {
@@ -591,6 +607,7 @@ window.__ModuleLoader__.load({
       '(?<![\\w])(__[^_\\n]+__)(?![\\w])',
       '(\\*[^*\\n]+\\*)',
       '(?<![\\w])(_[^_\\n]+_)(?![\\w])',
+      '(!\\[[^\\]\\n]*\\]\\([^)\\s]+\\))',
       '(\\[[^\\]\\n]+\\]\\([^)\\s]+\\))',
     ].join('|')
 
@@ -770,6 +787,28 @@ window.__ModuleLoader__.load({
       return out + escapeHtml(text.slice(cursor))
     }
 
+    /**
+     * The file name a Markdown image path points at. Pasted images are stored
+     * flat in `_img/`, whatever relative prefix the note needs to reach it.
+     */
+    function imageName(source) {
+      const text = String(source ?? '')
+      const cut = text.lastIndexOf('/')
+      return cut < 0 ? text : text.slice(cut + 1)
+    }
+
+    /**
+     * Where the browser should load an image from: an external URL is used as
+     * written, a stored `_img/…` file is served by the Host, and anything else
+     * stays literal text.
+     */
+    function imageSource(source) {
+      const text = String(source ?? '')
+      if (/^https?:\/\//i.test(text) || /^data:image\//i.test(text)) return text
+      if (/(?:^|\/)_img\//.test(text)) return `/notes-img/${encodeURIComponent(imageName(text))}`
+      return undefined
+    }
+
     /** Inline Markdown → HTML for the editable surface. */
     function inlineHtml(text) {
       const pattern = new RegExp(INLINE_SOURCE, 'g')
@@ -783,6 +822,14 @@ window.__ModuleLoader__.load({
         else if (token[0] === '`') out += `<code>${escapeHtml(token.slice(1, -1))}</code>`
         else if (token.startsWith('**') || token.startsWith('__')) out += `<strong>${inlineHtml(token.slice(2, -2))}</strong>`
         else if (token[0] === '*' || token[0] === '_') out += `<em>${inlineHtml(token.slice(1, -1))}</em>`
+        else if (token[0] === '!') {
+          const image = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(token)
+          const source = image === null ? undefined : imageSource(image[2])
+          if (image === null || source === undefined) out += escapeHtml(token)
+          else {
+            out += `<img src="${escapeHtml(source)}" alt="${escapeHtml(image[1])}" data-name="${escapeHtml(imageName(image[2]))}">`
+          }
+        }
         else {
           const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(token)
           if (link === null || !/^(?:https?:\/\/|mailto:|\/|#)/i.test(link[2])) out += escapeHtml(token)
@@ -1224,6 +1271,8 @@ window.__ModuleLoader__.load({
 .dsh-notes-rich .dsh-tok-attr{color:var(--dsw-alias-state-warn-primary)}
 .dsh-notes-rich .dsh-tok-heading{color:var(--dsw-alias-label-primary);font-weight:600}
 .dsh-notes-rich .dsh-tok-bold{color:var(--dsw-alias-label-primary);font-weight:600}
+.dsh-notes-rich img{max-width:100%;height:auto;border-radius:var(--dsw-radius-sm,6px);vertical-align:top}
+.dsh-notes-rich img[data-name]{cursor:zoom-in}
 .dsh-notes-rich a{color:var(--dsw-alias-link);text-decoration:none}
 .dsh-notes-rich a:hover{text-decoration:underline}
 .dsh-notes-source{flex:1 1 auto;width:100%;min-height:0;box-sizing:border-box;resize:none;border:none;background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:var(--dsh-content-font-size,14px);line-height:1.75;padding:12px 14px}
@@ -2089,7 +2138,7 @@ window.__ModuleLoader__.load({
      * of those children would overwrite what the browser just did with the
      * caret.
      */
-    function NoteRich({ t, noteId, body, onChange }) {
+    function NoteRich({ t, noteId, body, onChange, imagePrefix = '' }) {
       const rootRef = useRef(null)
       const composing = useRef(false)
       const lastSerialized = useRef(body)
@@ -2211,6 +2260,49 @@ window.__ModuleLoader__.load({
           right: Math.max(4, surfaceRect.right - tableRect.right),
           top: Math.max(4, tableRect.top - surfaceRect.top - 30),
         })
+      }
+
+      /**
+       * Store one pasted picture and put it at the caret. The page never keeps
+       * the bytes: it posts them, and the Host writes them under `_img/`.
+       */
+      const insertImage = async (file) => {
+        const root = rootRef.current
+        if (root === null) return
+        const reader = new root.ownerDocument.defaultView.FileReader()
+        const data = await new Promise((resolve) => {
+          reader.onload = () => {
+            const result = String(reader.result ?? '')
+            const comma = result.indexOf(',')
+            resolve(comma < 0 ? '' : result.slice(comma + 1))
+          }
+          reader.onerror = () => { resolve('') }
+          reader.readAsDataURL(file)
+        })
+        if (data === '') return
+        const answer = await callGit({ action: 'putImage', data, name: file.name ?? '' })
+        const name = answer?.ok === true ? answer.value?.name : undefined
+        if (typeof name !== 'string' || name === '') {
+          console.warn('[dsh-notes] storing the image failed:', answer?.error?.message ?? 'no name')
+          return
+        }
+        root.focus({ preventScroll: true })
+        const doc = root.ownerDocument
+        const selection = doc.getSelection()
+        if (selection === null || selection.rangeCount === 0) return
+        const range = selection.getRangeAt(0)
+        range.deleteContents()
+        const image = doc.createElement('img')
+        image.setAttribute('src', `/notes-img/${name}`)
+        image.setAttribute('data-name', name)
+        image.setAttribute('alt', '')
+        range.insertNode(image)
+        range.setStartAfter(image)
+        range.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        commit()
+        ensureTrailingLine()
       }
 
       /**
@@ -2363,7 +2455,7 @@ window.__ModuleLoader__.load({
       const commit = () => {
         const root = rootRef.current
         if (root === null) return
-        const markdown = domToMarkdown(root)
+        const markdown = domToMarkdown(root, { imagePrefix })
         if (markdown === lastSerialized.current) return
         lastSerialized.current = markdown
         seededMarkdown.current = markdown
@@ -2802,6 +2894,15 @@ window.__ModuleLoader__.load({
             setMenu({ x: event.clientX, y: event.clientY })
           },
           onPaste: (event) => {
+            // A pasted image goes to the Host and comes back as `_img/…`.
+            const items = event.clipboardData?.items ?? []
+            const picture = [...items].find((item) => item.kind === 'file' && String(item.type).startsWith('image/'))
+            if (picture !== undefined) {
+              event.preventDefault()
+              const file = picture.getAsFile()
+              if (file !== null && file !== undefined) void insertImage(file)
+              return
+            }
             // Rich clipboard content would smuggle foreign markup into a
             // Markdown document; take the text and let the rules re-format it.
             event.preventDefault()
@@ -3145,6 +3246,9 @@ window.__ModuleLoader__.load({
             key: openId,
             noteId: openId,
             body: note.body,
+            // Images live in one _img folder at the notes root, so a note's own
+            // depth decides how many levels up the stored path needs.
+            imagePrefix: '../'.repeat(note === undefined ? 0 : folderPath(store.folders, note.folderId).length),
             onChange: changeBody,
           })
           : h(NoteSource, { t, key: `${openId}/source`, body: note.body, onChange: changeBody })
@@ -3264,7 +3368,8 @@ window.__ModuleLoader__.load({
 
     // ------------------------------------------------------- DOM → Markdown
 
-    function domToMarkdown(root) {
+    function domToMarkdown(root, options = {}) {
+      const imagePrefix = options.imagePrefix ?? ''
       const lines = []
 
       const inline = (node) => {
@@ -3283,6 +3388,13 @@ window.__ModuleLoader__.load({
             return href === '' ? inner() : `[${inner()}](${href})`
           }
           case 'del': case 's': return inner() === '' ? '' : `~~${inner()}~~`
+          case 'img': {
+            const stored = element.getAttribute?.('data-name') ?? ''
+            const alt = element.getAttribute?.('alt') ?? ''
+            if (stored !== '') return `![${alt}](${imagePrefix}_img/${stored})`
+            const source = element.getAttribute?.('src') ?? ''
+            return /^https?:\/\//i.test(source) || source.startsWith('data:image/') ? `![${alt}](${source})` : ''
+          }
           default: return inner()
         }
       }

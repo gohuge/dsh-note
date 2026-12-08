@@ -67,6 +67,15 @@ Facts worth knowing:
 - **An empty repository**: the test says so, and the first *Commit and push* creates the branch, commits, and pushes.
 - **`git pull failed`**: the local branch and the remote have diverged. Resolve it in the repository by hand, then press the button again.
 
+## Images
+
+- **Paste to insert**: copy a screenshot or picture and press `Ctrl+V` in a note. The page posts the bytes to the Host, which writes them under **`$DSH_HOME/notes-git/images/`** (creating the directory when it is missing) and the image is inserted at the caret.
+- **Markdown holds a relative path**: a top-level note stores `![x](_img/name.png)`, a note in `Work/` stores `![x](../_img/name.png)`. Relative paths mean the `.md` file and its `_img/` directory still resolve after the notes are pushed to a Git repository.
+- **Display goes through a Host route**: images are served at `/notes-img/<name>` (authenticated like every other request), so the editor shows them without putting bytes into localStorage.
+- **Moving a note rewrites the paths**: drag a note into another folder and every `_img/` reference in its body is rebased to the new depth (`_img/` ↔ `../_img/` ↔ `../../_img/`), with no hand editing.
+- **They travel with the notes**: *Commit and push* mirrors `_img/` into the repository's notes directory and commits it.
+- An external image (`![x](https://…)`) is kept as written: not downloaded, not copied.
+
 ## Where the data lives
 
 Only in **this browser's localStorage**: `dsh-notes/v2`, holding `{ version, folders, notes }` — both are flat arrays, and `parentId` / `folderId` carry the hierarchy. Display state (which note is open, which folders are folded, live or source) lives in `dsh-notes/ui/v2`; the Git setting (repository, branch, folder, username) lives in `dsh-notes/git/v1` — **never the password**.

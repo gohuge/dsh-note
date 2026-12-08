@@ -36,7 +36,7 @@ Selecting across paragraphs, deleting a range, merging paragraphs with Backspace
 Under the tree sits the **Git repository** setting:
 
 1. Under the tree there is **a folder icon, one button, and one gear**:
-   - **The folder icon** opens the notes' resource directory (`$DSH_HOME/notes-git/images`, where pasted images live) in the desktop's file manager; the directory is created when it is missing.
+   - **The folder icon** opens the **notes root** (`$DSH_HOME/notes-git`, which holds `images/` and the cloned repositories) in the desktop's file manager; the directory is created when it is missing.
    - **The button** reads **Git repository** before setup (it opens the dialog) and **Commit and push** afterwards.
    - **The gear** opens the repository settings at any time.
 2. The dialog is a **window-level popup**, not a box inside the 186px tree column, and it spells out how to fill it in:

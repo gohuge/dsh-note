@@ -188,12 +188,13 @@ async function putImage(payload) {
 }
 
 /**
- * Show the plugin's resources in the desktop's file manager. The directory is
- * created first, so the button does something on a fresh install.
+ * Show the notes' root in the desktop's file manager: the directory that holds
+ * `images/`, the cloned repositories, and the Host log. It is created first, so
+ * the button does something on a fresh install.
  * @returns the opened path, or a failure when no opener exists.
  */
 async function openResources() {
-  const directory = imagesDir()
+  const directory = storageRoot()
   await mkdir(directory, { recursive: true })
   const [command, args] = process.platform === 'win32'
     ? ['explorer.exe', [directory]]

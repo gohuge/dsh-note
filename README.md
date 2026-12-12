@@ -82,9 +82,9 @@ Facts worth knowing:
 - **They travel with the notes**: *Commit and push* mirrors `_img/` into the repository's notes directory and commits it.
 - An external image (`![x](https://…)`) is kept as written: not downloaded, not copied.
 
-## Background knowledge
+## Knowledge base
 
-A **Context** picker sits under the model's input box:
+A **Knowledge base** picker sits under the model's input box:
 
 - Pick a notes folder (its subfolders included) and every note inside it is handed to the model as background knowledge; pick **No notes** to turn it off.
 - It applies immediately, with no restart: the page pushes the notes to the Host, and the Host reads the latest copy on every prompt assembly. Editing a note later re-pushes automatically (300 ms debounce).

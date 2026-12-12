@@ -1159,12 +1159,12 @@ window.__ModuleLoader__.load({
     // Every colour, radius, and size reads a host token; a missing token falls
     // back to a neutral value rather than a literal palette.
     const CSS = `
-.dsh-notes-context{display:flex;align-items:center;gap:6px;min-width:0;margin-right:auto;align-self:flex-start;padding:2px 4px;font-size:11px;line-height:1.4;color:var(--dsw-alias-label-caption)}
+.dsh-notes-context{display:flex;align-items:center;gap:6px;min-width:0;margin-right:auto;align-self:flex-start;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dsh-notes-context-label{flex:none;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
-.dsh-notes-context-select{min-width:0;max-width:220px;height:22px;padding:0 4px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11px;cursor:pointer}
+.dsh-notes-context-select{min-width:0;max-width:240px;height:22px;padding:0 4px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:inherit;font-size:12px;line-height:18px;cursor:pointer}
 .dsh-notes-context-select:hover{border-color:var(--dsw-alias-border-l2)}
 .dsh-notes-context-select:focus{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
-.dsh-notes-context-status{flex:none;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
+.dsh-notes-context-status{flex:none;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dsh-notes-context-status[data-kind="ok"]{color:var(--dsw-alias-state-success-primary)}
 .dsh-notes-page{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;height:100%;min-height:0;box-sizing:border-box;position:relative;color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px);line-height:1.5}
 .dsh-notes-page-head{display:flex;align-items:center;gap:4px;flex:none;padding:8px 8px 6px 12px;border-bottom:1px solid var(--dsw-alias-border-l1)}
@@ -3915,9 +3915,9 @@ window.__ModuleLoader__.load({
             gitEdit: 'Repository settings',
             gitRemove: 'Remove this repository',
             openResources: 'Open the notes folder',
-            contextLabel: 'Context',
-            contextNone: 'No notes',
-            contextHint: 'Use a notes folder as background knowledge for this conversation',
+            contextLabel: 'Knowledge base',
+            contextNone: 'None',
+            contextHint: 'Use a notes folder as the knowledge base for this conversation',
             contextApplied: 'Attached',
             openResourcesFailed: 'Could not open the folder',
             gitCommitMessage: 'notes: sync {date}',
@@ -4017,9 +4017,9 @@ window.__ModuleLoader__.load({
             gitEdit: '仓库设置',
             gitRemove: '移除这个仓库',
             openResources: '打开笔记目录',
-            contextLabel: '背景知识',
-            contextNone: '不使用笔记',
-            contextHint: '把这个笔记目录作为本次对话的背景知识，交给模型',
+            contextLabel: '知识库',
+            contextNone: '不使用',
+            contextHint: '把这个笔记目录作为本次对话的知识库，交给模型',
             contextApplied: '已附加',
             openResourcesFailed: '打不开目录',
             gitCommitMessage: 'notes: sync {date}',

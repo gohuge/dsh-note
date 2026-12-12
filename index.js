@@ -13,7 +13,7 @@
  */
 import { execFile, spawn } from 'node:child_process'
 import { appendFileSync, mkdirSync, rmSync, statSync } from 'node:fs'
-import { access, copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { access, copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -670,6 +670,85 @@ async function save(payload) {
   return { ok: true, value: { stored: String(payload.password ?? '') !== '' } }
 }
 
+/** Markdown files a folder may carry, and how many are read at once. */
+const NOTE_EXTENSIONS = ['.md', '.markdown']
+const SCAN_MAX_FILES = 500
+const SCAN_MAX_BYTES = 1024 * 1024
+
+/**
+ * Read the Markdown files of the configured notes directory, so the page can
+ * import the ones its library does not have yet. This is a read of the mirror,
+ * never a write: importing decides what to keep.
+ * @param payload - `{ repo, dir }`, the same settings the sync uses.
+ * @returns the directory, its files as `{ path, body, modifiedAt }`, and what was skipped.
+ */
+async function scanNotes(payload) {
+  const repo = typeof payload?.repo === 'string' ? payload.repo.trim() : ''
+  if (repo === '') {
+    // Nothing to import from: not an error, just an empty folder.
+    return { ok: true, value: { dir: '', files: [], skipped: 0, absent: true } }
+  }
+  const resolved = await resolveRepo(repo)
+  if (resolved.ok !== true) return resolved
+  const root = resolved.value.root
+  const directory = segment(payload.dir ?? 'notes', 'notes')
+  const base = path.resolve(root, directory)
+  if (!(base + path.sep).startsWith(path.resolve(root) + path.sep)) {
+    return failure('The notes directory must stay inside the repository.', 'notes/git-path')
+  }
+  const files = []
+  let skipped = 0
+  const walk = async (current, prefix) => {
+    if (files.length >= SCAN_MAX_FILES) return
+    let entries
+    try {
+      entries = await readdir(current, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (files.length >= SCAN_MAX_FILES) return
+      // Dot entries are the plugin's own bookkeeping and the repository's metadata.
+      if (entry.name.startsWith('.')) continue
+      const full = path.join(current, entry.name)
+      if (entry.isDirectory()) {
+        // Images live beside the notes and are not notes.
+        if (entry.name === '_img') continue
+        await walk(full, prefix === '' ? entry.name : prefix + '/' + entry.name)
+        continue
+      }
+      if (!entry.isFile()) continue
+      if (!NOTE_EXTENSIONS.includes(path.extname(entry.name).toLowerCase())) continue
+      let stats
+      try {
+        stats = await stat(full)
+      } catch {
+        skipped += 1
+        continue
+      }
+      if (stats.size > SCAN_MAX_BYTES) {
+        skipped += 1
+        continue
+      }
+      let body
+      try {
+        body = await readFile(full, 'utf8')
+      } catch {
+        skipped += 1
+        continue
+      }
+      files.push({
+        path: prefix === '' ? entry.name : prefix + '/' + entry.name,
+        body,
+        modifiedAt: stats.mtimeMs,
+      })
+    }
+  }
+  await walk(base, '')
+  trace('scanned ' + files.length + ' notes under "' + directory + '"')
+  return { ok: true, value: { dir: directory, files, skipped, absent: false } }
+}
+
 /**
  * Mirror the notes into the repository, then pull, commit, and push.
  * @param payload - repository settings plus the files to write.
@@ -769,6 +848,7 @@ async function dispatch(payload) {
   if (payload.action === 'sync') return sync(payload)
   if (payload.action === 'putImage') return putImage(payload)
   if (payload.action === 'openFolder') return openResources()
+  if (payload.action === 'scanNotes') return scanNotes(payload)
   if (payload.action === 'setContext') return setContext(payload)
   if (payload.action === 'getContext') {
     return {

@@ -123,6 +123,8 @@ window.__ModuleLoader__.load({
         updatedAt: typeof note.updatedAt === 'number' ? note.updatedAt : createdAt,
         folderId: typeof note.folderId === 'string' ? note.folderId : null,
         ...(typeof note.title === 'string' && note.title.trim() !== '' ? { title: note.title } : {}),
+        // The file this note was imported from, when it came from the folder.
+        ...(typeof note.source === 'string' && note.source !== '' ? { source: note.source } : {}),
       }
     }
 
@@ -346,6 +348,83 @@ window.__ModuleLoader__.load({
     function rebaseImages(body, depth) {
       const prefix = '../'.repeat(depth)
       return String(body).replace(/(\]\()(?:\.\.\/)*_img\//g, `$1${prefix}_img/`)
+    }
+
+    /**
+     * Merge the Markdown files of the notes directory into the library.
+     *
+     * Only files the library does not already have become notes: a note is
+     * matched by the path it was imported from, or — for notes this plugin
+     * exported before it remembered paths — by its folder and title. Existing
+     * notes keep their body, so an import can never overwrite what was written
+     * in the editor.
+     * @returns the next store, or the same one when nothing changed.
+     */
+    function mergeImported(store, files, fallbackTitle) {
+      let folders = store.folders
+      let notes = store.notes
+      let added = 0
+      let linked = 0
+      const now = Date.now()
+
+      const folderIn = (parentId, name) => folders.find(
+        (folder) => folder.parentId === parentId && folder.name.toLowerCase() === name.toLowerCase(),
+      )
+
+      for (const file of files) {
+        if (file === null || typeof file !== 'object') continue
+        const relative = String(file.path ?? '').replace(/\\/g, '/')
+        const parts = relative.split('/').filter((part) => part !== '' && part !== '.')
+        const fileName = parts.pop()
+        if (fileName === undefined) continue
+        const title = fileName.replace(/\.(?:md|markdown)$/i, '').trim() || fallbackTitle
+
+        let draftFolders = folders
+        let parentId = null
+        for (const name of parts) {
+          const existing = folderIn(parentId, name)
+          if (existing !== undefined) {
+            parentId = existing.id
+            continue
+          }
+          const created = { id: newId('f'), name, parentId, createdAt: now }
+          if (draftFolders === folders) draftFolders = [...folders]
+          draftFolders = [...draftFolders, created]
+          parentId = created.id
+        }
+        folders = draftFolders
+
+        const byPath = notes.find((note) => note.source === relative)
+        const byTitle = byPath !== undefined ? undefined : notes.find((note) => (
+          note.source === undefined
+          && note.folderId === parentId
+          && noteLabel(note, fallbackTitle).toLowerCase() === title.toLowerCase()
+        ))
+        const found = byPath ?? byTitle
+        if (found !== undefined) {
+          // Remember the path so the next scan matches it directly, and leave
+          // the written body alone.
+          if (found.source !== relative) {
+            notes = notes.map((note) => (note.id === found.id ? { ...note, source: relative } : note))
+            linked += 1
+          }
+          continue
+        }
+
+        notes = [{
+          id: newId('n'),
+          body: String(file.body ?? ''),
+          title,
+          source: relative,
+          folderId: parentId,
+          createdAt: now,
+          updatedAt: now,
+        }, ...notes]
+        added += 1
+      }
+
+      if (folders === store.folders && notes === store.notes) return store
+      return { ...store, folders, notes, imported: { added, linked } }
     }
 
     /** A folder or note name that is safe as one path segment. */
@@ -1201,6 +1280,7 @@ window.__ModuleLoader__.load({
 .dsh-notes-search-input::placeholder{color:var(--dsw-alias-label-caption)}
 .dsh-notes-search-clear{flex:none;width:16px;height:16px;padding:0;border:none;border-radius:50%;background:transparent;color:var(--dsw-alias-label-caption);font:inherit;font-size:12px;line-height:1;cursor:pointer}
 .dsh-notes-search-clear:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dsh-notes-import{margin:0 8px 6px;padding:4px 8px;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-interactive-bg-hover);font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}
 .dsh-notes-tree-rows{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:0;padding:0 6px 8px}
 .dsh-notes-tree-row{display:flex;align-items:center;gap:4px;flex:none;height:29px;padding:0 3px 0 4px;box-sizing:border-box;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:1;text-align:left;cursor:pointer;width:100%}
 .dsh-notes-tree-row:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
@@ -1392,7 +1472,7 @@ window.__ModuleLoader__.load({
      * The tree column: search, the folders and notes, and the row menu. It owns
      * no note text, so switching notes never remounts the editor.
      */
-    function NotesTree({ t, store, ui, search, setSearch, onSelect, onNewNote, onNewFolder, activeId }) {
+    function NotesTree({ t, store, ui, search, setSearch, onSelect, onNewNote, onNewFolder, activeId, imported = 0 }) {
       const [menu, setMenu] = useState(undefined)
       const [renaming, setRenaming] = useState(undefined)
       const [armed, setArmed] = useState(undefined)
@@ -1737,6 +1817,10 @@ window.__ModuleLoader__.load({
             'aria-label': t('clearSearch'),
             onClick: () => { setSearch('') },
           }, '×')),
+
+      imported === 0
+        ? null
+        : h('div', { className: 'dsh-notes-import', role: 'status' }, t('importedNotes', { n: imported })),
 
       h('div', { className: 'dsh-notes-tree-rows', role: 'tree', 'data-drop': dropTarget === 'root' ? 'true' : 'false',
         // Right-clicking the empty space creates rather than acting on a row.
@@ -3338,6 +3422,45 @@ window.__ModuleLoader__.load({
       })
     }
 
+    /**
+     * Import whatever the notes directory holds and the library does not, then
+     * say how many arrived. Runs when the page opens and whenever the
+     * repository changes, so a file dropped into the folder appears by itself.
+     */
+    function useFolderImport(t, onImported) {
+      const config = useGitConfig()
+      const repo = config?.repo ?? ''
+      const dir = config?.dir ?? 'notes'
+      const busy = useRef(false)
+      const lastRun = useRef('')
+
+      useEffect(() => {
+        const key = repo + '|' + dir
+        if (repo === '' || busy.current || lastRun.current === key) return
+        lastRun.current = key
+        busy.current = true
+        void (async () => {
+          try {
+            const answer = await callGit({ action: 'scanNotes', repo, dir })
+            if (answer === null || typeof answer !== 'object' || answer.ok !== true) return
+            const files = Array.isArray(answer.value?.files) ? answer.value.files : []
+            if (files.length === 0) return
+            let tally
+            commitStore((store) => {
+              const next = mergeImported(store, files, t('untitled'))
+              tally = next.imported ?? { added: 0, linked: 0 }
+              return next
+            })
+            if (tally !== undefined && tally.added > 0) onImported(tally.added)
+          } catch {
+            // An unreadable folder simply imports nothing.
+          } finally {
+            busy.current = false
+          }
+        })()
+      }, [repo, dir])
+    }
+
     // ------------------------------------------------------------- the page
 
     /**
@@ -3351,6 +3474,7 @@ window.__ModuleLoader__.load({
       const info = useTabInfo()
       const [search, setSearch] = useState('')
       const [armedDelete, setArmedDelete] = useState(0)
+      const [imported, setImported] = useState(0)
       const [storageDegraded, setStorageDegraded] = useState(degraded)
       const expandedOnce = useRef(false)
 
@@ -3374,6 +3498,15 @@ window.__ModuleLoader__.load({
         const frame = window.requestAnimationFrame(() => { expandFullscreen() })
         return () => { window.cancelAnimationFrame?.(frame) }
       }, [info.tab.visible, info.sidebar.fullscreen])
+
+      useFolderImport(t, (count) => { setImported(count) })
+
+      // The count is a receipt, not a status: it goes away by itself.
+      useEffect(() => {
+        if (imported === 0) return undefined
+        const timer = window.setTimeout(() => { setImported(0) }, 6000)
+        return () => { window.clearTimeout(timer) }
+      }, [imported])
 
       const openId = ui.openId
       const note = openId === undefined ? undefined : store.notes.find((item) => item.id === openId)
@@ -3529,6 +3662,7 @@ window.__ModuleLoader__.load({
               onNewNote: newNote,
               onNewFolder: newFolder,
               activeId: openId,
+              imported,
             })
             : null,
           h('div', { className: 'dsh-notes-surface' }, body)),
@@ -3984,6 +4118,7 @@ window.__ModuleLoader__.load({
             contextNoFolders: 'No notes folders yet',
             contextSearchNoMatch: 'No folder matches',
             contextNoteCount: '{n} notes',
+            importedNotes: 'Imported {n} notes',
             openResourcesFailed: 'Could not open the folder',
             gitCommitMessage: 'notes: sync {date}',
             shortcutOpen: 'Open or collapse notes',
@@ -4090,6 +4225,7 @@ window.__ModuleLoader__.load({
             contextNoFolders: '还没有笔记目录',
             contextSearchNoMatch: '没有匹配的目录',
             contextNoteCount: '{n} 篇',
+            importedNotes: '已导入 {n} 篇笔记',
             openResourcesFailed: '打不开目录',
             gitCommitMessage: 'notes: sync {date}',
             shortcutOpen: '打开 / 收起笔记',

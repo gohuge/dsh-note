@@ -94,6 +94,18 @@ A **Knowledge base** picker sits under the model's input box, and the same choic
 - It is bounded: one note contributes at most 8000 characters (truncated and marked), and the whole bundle at most 60000 (later notes are dropped with a note saying so), so the background never crowds out the conversation.
 - The choice is kept in `$DSH_HOME/notes-git/context.json` together with the assembled text, so it survives a restart; if the chosen folder is deleted the selection clears itself.
 
+## Importing notes from the directory
+
+Notes live in the browser; files in the directory are exported copies. So that dropping a file into the folder still works, the plugin scans the repository mirror's notes directory (`<repo>/<notes dir>`, e.g. `~/.dsh/notes-git/dsh-note/notes`) **when the notes page opens**, and reads the `.md` files the library does not have yet:
+
+- subdirectories become folders (`P33/README.md` becomes "README" inside a "P33" folder);
+- a note that already exists is neither duplicated nor overwritten: it is matched by the path it was imported from, or — for notes exported before paths were remembered — by folder and title, which then teaches it its path;
+- dot-files (the plugin's own manifest), the `_img` directory, anything that is not `.md`, and files over 1 MB are skipped; one scan reads at most 500 notes;
+- a line above the tree reports "Imported N notes" and disappears after six seconds;
+- with no repository configured it does nothing, which is not an error.
+
+Reopening the page or changing the repository scans again; the same directory is not scanned twice in one page lifetime.
+
 ## Where the data lives
 
 Only in **this browser's localStorage**: `dsh-notes/v2`, holding `{ version, folders, notes }` — both are flat arrays, and `parentId` / `folderId` carry the hierarchy. Display state (which note is open, which folders are folded, live or source) lives in `dsh-notes/ui/v2`; the Git setting (repository, branch, folder, username) lives in `dsh-notes/git/v1` — **never the password**.

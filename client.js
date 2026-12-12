@@ -2249,6 +2249,36 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * The same knowledge-base choice, offered inside the composer's `+` menu so
+     * it sits beside permission and model: picked there, it opens the folder
+     * list as a popup instead of a row under the box.
+     */
+    function knowledgeCommandOptions(t, store) {
+      const options = [{
+        id: '',
+        label: t('contextNone'),
+        active: contextFolder === '',
+      }]
+      const walk = (parentId, depth) => {
+        const folders = store.folders
+          .filter((folder) => folder.parentId === parentId)
+          .sort((a, b) => a.name.localeCompare(b.name))
+        for (const folder of folders) {
+          const count = countNotesIn(store, folder.id)
+          options.push({
+            id: folder.id,
+            label: `${'\u00a0\u00a0'.repeat(depth)}${folder.name}`,
+            ...(count === 0 ? {} : { detail: t('contextNoteCount', { n: count }) }),
+            ...(contextFolder === folder.id ? { active: true } : {}),
+          })
+          walk(folder.id, depth + 1)
+        }
+      }
+      walk(null, 0)
+      return options
+    }
+
+    /**
      * The composer's background-knowledge picker: one select over the notes
      * folders, so a conversation can lean on notes the user already wrote.
      */
@@ -3919,6 +3949,10 @@ window.__ModuleLoader__.load({
             contextNone: 'None',
             contextHint: 'Use a notes folder as the knowledge base for this conversation',
             contextApplied: 'Attached',
+            contextSearch: 'Search folders',
+            contextNoFolders: 'No notes folders yet',
+            contextSearchNoMatch: 'No folder matches',
+            contextNoteCount: '{n} notes',
             openResourcesFailed: 'Could not open the folder',
             gitCommitMessage: 'notes: sync {date}',
             shortcutOpen: 'Open or collapse notes',
@@ -4021,6 +4055,10 @@ window.__ModuleLoader__.load({
             contextNone: '不使用',
             contextHint: '把这个笔记目录作为本次对话的知识库，交给模型',
             contextApplied: '已附加',
+            contextSearch: '搜索目录',
+            contextNoFolders: '还没有笔记目录',
+            contextSearchNoMatch: '没有匹配的目录',
+            contextNoteCount: '{n} 篇',
             openResourcesFailed: '打不开目录',
             gitCommitMessage: 'notes: sync {date}',
             shortcutOpen: '打开 / 收起笔记',
@@ -4178,6 +4216,29 @@ window.__ModuleLoader__.load({
             locale: NS,
           }, NotesTabTitle)))
         }
+
+        // The same choice from the composer's + menu: a popup over the folders,
+        // so it sits beside permission and model rather than only under the box.
+        guard('knowledge command', () => ctx.inject(['commandUi'], (sub) => {
+          if (typeof sub.commandUi?.register !== 'function') return
+          ctx.effect(() => sub.commandUi.register({
+            name: 'knowledge',
+            label: () => t('contextLabel'),
+            description: () => t('contextHint'),
+            available: () => true,
+            ui: {
+              kind: 'popupSelect',
+              searchMode: 'substring',
+              searchLabels: () => ({
+                placeholder: t('contextSearch'),
+                empty: t('contextNoFolders'),
+                noResults: t('contextSearchNoMatch'),
+              }),
+              options: async () => knowledgeCommandOptions(t, currentStore),
+              onSelect: (option) => { setContextFolder(option.id ?? '') },
+            },
+          }))
+        }))
 
         // Background knowledge: a note folder offered to the model, chosen under
         // the composer so it sits beside the conversation it applies to.

@@ -84,7 +84,7 @@ Facts worth knowing:
 
 ## Knowledge base
 
-A **Knowledge base** picker sits under the model's input box:
+A **Knowledge base** picker sits under the model's input box, and the same choice is in the composer's plus menu — the one beside File and Plan — as a searchable folder popup; typing `/knowledge` opens it too:
 
 - Pick a notes folder (its subfolders included) and every note inside it is handed to the model as background knowledge; pick **No notes** to turn it off.
 - It applies immediately, with no restart: the page pushes the notes to the Host, and the Host reads the latest copy on every prompt assembly. Editing a note later re-pushes automatically (300 ms debounce).

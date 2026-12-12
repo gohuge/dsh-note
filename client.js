@@ -1159,6 +1159,13 @@ window.__ModuleLoader__.load({
     // Every colour, radius, and size reads a host token; a missing token falls
     // back to a neutral value rather than a literal palette.
     const CSS = `
+.dsh-notes-context{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;font-size:11px;line-height:1.4;color:var(--dsw-alias-label-caption)}
+.dsh-notes-context-label{flex:none;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
+.dsh-notes-context-select{min-width:0;max-width:220px;height:22px;padding:0 4px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11px;cursor:pointer}
+.dsh-notes-context-select:hover{border-color:var(--dsw-alias-border-l2)}
+.dsh-notes-context-select:focus{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
+.dsh-notes-context-status{flex:none;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
+.dsh-notes-context-status[data-kind="ok"]{color:var(--dsw-alias-state-success-primary)}
 .dsh-notes-page{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;height:100%;min-height:0;box-sizing:border-box;position:relative;color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px);line-height:1.5}
 .dsh-notes-page-head{display:flex;align-items:center;gap:4px;flex:none;padding:8px 8px 6px 12px;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .dsh-notes-page-title{flex:1 1 auto;min-width:0;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2149,6 +2156,151 @@ window.__ModuleLoader__.load({
           title: checked ? t('save') : t('gitNeedTest'),
           onClick: () => { void save() },
         }, t('save')))))
+    }
+
+    // ------------------------------------------------- background knowledge
+
+    /** Which notes folder feeds the model, or '' for none. Remembered per browser. */
+    const CONTEXT_KEY = 'dsh-notes/context/v1'
+
+    function readContextFolder() {
+      try {
+        const raw = window.localStorage?.getItem(CONTEXT_KEY)
+        return typeof raw === 'string' ? raw : ''
+      } catch {
+        return ''
+      }
+    }
+
+    let contextFolder = readContextFolder()
+    const contextListeners = new Set()
+    let contextPushTimer = 0
+
+    function contextSnapshot() {
+      return contextFolder
+    }
+
+    function subscribeContext(listener) {
+      contextListeners.add(listener)
+      return () => { contextListeners.delete(listener) }
+    }
+
+    function useContextFolder() {
+      const [value, setValue] = useState(contextSnapshot)
+      useEffect(() => subscribeContext(setValue), [])
+      return value
+    }
+
+    function setContextFolder(folderId) {
+      contextFolder = folderId
+      try {
+        window.localStorage?.setItem(CONTEXT_KEY, folderId)
+      } catch {
+        // The choice still applies for this page.
+      }
+      for (const listener of contextListeners) listener(contextFolder)
+      pushContext()
+    }
+
+    /** Every note inside one folder, including its subfolders. */
+    function notesInFolder(store, folderId, untitled) {
+      const inside = new Set([folderId, ...descendantsOf(store.folders, folderId)])
+      return store.notes
+        .filter((note) => inside.has(note.folderId))
+        .map((note) => ({ title: noteLabel(note, untitled), body: note.body }))
+        .filter((note) => note.body.trim() !== '')
+    }
+
+    /**
+     * Send the selected folder's notes to the Host. The notes live in this
+     * browser, so the Host cannot read them on its own; it is told when the
+     * choice changes and whenever the notes change.
+     */
+    let contextPushPending = false
+
+    function pushContext() {
+      if (contextPushTimer !== 0) window.clearTimeout(contextPushTimer)
+      contextPushTimer = window.setTimeout(() => {
+        contextPushTimer = 0
+        if (contextPushPending) return
+        const folderId = contextFolder
+        if (folderId === '') {
+          contextPushPending = true
+          void callGit({ action: 'setContext', folder: '', notes: [] })
+            .catch(() => undefined)
+            .finally(() => { contextPushPending = false })
+          return
+        }
+        const folder = currentStore.folders.find((item) => item.id === folderId)
+        if (folder === undefined) {
+          // The folder was deleted: drop the selection rather than keep a ghost.
+          contextFolder = ''
+          try { window.localStorage?.setItem(CONTEXT_KEY, '') } catch { /* page-local */ }
+          for (const listener of contextListeners) listener(contextFolder)
+          pushContext()
+          return
+        }
+        const notes = notesInFolder(currentStore, folderId, 'Untitled note')
+        contextPushPending = true
+        void callGit({ action: 'setContext', folder: folder.name, notes })
+          .catch(() => undefined)
+          .finally(() => { contextPushPending = false })
+      }, 300)
+    }
+
+    /**
+     * The composer's background-knowledge picker: one select over the notes
+     * folders, so a conversation can lean on notes the user already wrote.
+     */
+    function NotesContextPicker({ t }) {
+      const store = useNotebook()
+      const selected = useContextFolder()
+      const [status, setStatus] = useState(undefined)
+
+      // Re-send whenever the notes change: the Host holds a snapshot, not a link.
+      useEffect(() => subscribeStore(() => { if (contextFolder !== '') pushContext() }), [])
+
+      // A folder that disappeared while the page was closed.
+      useEffect(() => {
+        if (selected === '') return
+        if (store.folders.some((folder) => folder.id === selected)) return
+        setContextFolder('')
+      }, [store, selected])
+
+      const options = []
+      const walk = (parentId, depth) => {
+        const folders = store.folders
+          .filter((folder) => folder.parentId === parentId)
+          .sort((a, b) => a.name.localeCompare(b.name))
+        for (const folder of folders) {
+          const count = countNotesIn(store, folder.id)
+          options.push({
+            id: folder.id,
+            label: `${'\\u00a0\\u00a0'.repeat(depth)}${folder.name}${count === 0 ? '' : ` (${count})`}`,
+          })
+          walk(folder.id, depth + 1)
+        }
+      }
+      walk(null, 0)
+
+      const choose = (id) => {
+        setContextFolder(id)
+        setStatus(id === '' ? undefined : { kind: 'ok', text: t('contextApplied') })
+      }
+
+      return h('div', { className: 'dsh-notes-context' },
+        h('span', { className: 'dsh-notes-context-label', title: t('contextHint') }, t('contextLabel')),
+        h('select', {
+          className: 'dsh-notes-context-select',
+          value: options.some((option) => option.id === selected) ? selected : '',
+          'aria-label': t('contextLabel'),
+          onChange: (event) => { choose(event.target.value) },
+        },
+        h('option', { value: '' }, t('contextNone')),
+        options.map((option) => h('option', { key: option.id, value: option.id }, option.label))),
+        status === undefined
+          ? null
+          : h('span', { className: 'dsh-notes-context-status', 'data-kind': status.kind }, status.text))
     }
 
     // ------------------------------------------------------------ rich surface
@@ -3763,6 +3915,10 @@ window.__ModuleLoader__.load({
             gitEdit: 'Repository settings',
             gitRemove: 'Remove this repository',
             openResources: 'Open the notes folder',
+            contextLabel: 'Context',
+            contextNone: 'No notes',
+            contextHint: 'Use a notes folder as background knowledge for this conversation',
+            contextApplied: 'Attached',
             openResourcesFailed: 'Could not open the folder',
             gitCommitMessage: 'notes: sync {date}',
             shortcutOpen: 'Open or collapse notes',
@@ -3861,6 +4017,10 @@ window.__ModuleLoader__.load({
             gitEdit: '仓库设置',
             gitRemove: '移除这个仓库',
             openResources: '打开笔记目录',
+            contextLabel: '背景知识',
+            contextNone: '不使用笔记',
+            contextHint: '把这个笔记目录作为本次对话的背景知识，交给模型',
+            contextApplied: '已附加',
             openResourcesFailed: '打不开目录',
             gitCommitMessage: 'notes: sync {date}',
             shortcutOpen: '打开 / 收起笔记',
@@ -4018,6 +4178,14 @@ window.__ModuleLoader__.load({
             locale: NS,
           }, NotesTabTitle)))
         }
+
+        // Background knowledge: a note folder offered to the model, chosen under
+        // the composer so it sits beside the conversation it applies to.
+        guard('composer picker', () => ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+          name: 'conversation.composer.dock',
+          id: 'dsh-notes.context',
+          locale: NS,
+        }, NotesContextPicker)))
 
         // The settings dialog is a window-level overlay, not a box inside the
         // 186px tree column: at root scope it can centre over the whole window.

@@ -82,6 +82,16 @@ Facts worth knowing:
 - **They travel with the notes**: *Commit and push* mirrors `_img/` into the repository's notes directory and commits it.
 - An external image (`![x](https://…)`) is kept as written: not downloaded, not copied.
 
+## Background knowledge
+
+A **Context** picker sits under the model's input box:
+
+- Pick a notes folder (its subfolders included) and every note inside it is handed to the model as background knowledge; pick **No notes** to turn it off.
+- It applies immediately, with no restart: the page pushes the notes to the Host, and the Host reads the latest copy on every prompt assembly. Editing a note later re-pushes automatically (300 ms debounce).
+- The injected text carries three rules: it names the folder, asks the model to prefer these notes and say which one it used, and states that they are notes rather than instructions — so a note cannot quietly become a command.
+- It is bounded: one note contributes at most 8000 characters (truncated and marked), and the whole bundle at most 60000 (later notes are dropped with a note saying so), so the background never crowds out the conversation.
+- The choice is kept in `$DSH_HOME/notes-git/context.json` together with the assembled text, so it survives a restart; if the chosen folder is deleted the selection clears itself.
+
 ## Where the data lives
 
 Only in **this browser's localStorage**: `dsh-notes/v2`, holding `{ version, folders, notes }` — both are flat arrays, and `parentId` / `folderId` carry the hierarchy. Display state (which note is open, which folders are folded, live or source) lives in `dsh-notes/ui/v2`; the Git setting (repository, branch, folder, username) lives in `dsh-notes/git/v1` — **never the password**.

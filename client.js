@@ -1304,8 +1304,6 @@ window.__ModuleLoader__.load({
 .dsh-notes-git-sync:hover{opacity:.86}
 .dsh-notes-git-sync:disabled{cursor:default;opacity:.55}
 .dsh-notes-git-sync:focus-visible{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
-.dsh-notes-git-target{display:block;width:100%;padding:0;border:none;background:transparent;color:var(--dsw-alias-label-caption);font:inherit;font-size:11px;line-height:1.3;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;cursor:pointer}
-.dsh-notes-git-target:hover{color:var(--dsw-alias-label-secondary);text-decoration:underline}
 .dsh-notes-git-status{font-size:11px;line-height:1.35;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dsh-notes-git-status[data-kind="ok"]{color:var(--dsw-alias-label-secondary)}
 .dsh-notes-git-status[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
@@ -1985,14 +1983,7 @@ window.__ModuleLoader__.load({
             'data-kind': status.kind,
             role: status.kind === 'error' ? 'alert' : 'status',
           }, status.text),
-        config === undefined
-          ? null
-          : h('button', {
-            type: 'button',
-            className: 'dsh-notes-git-target',
-            title: t('gitEdit'),
-            onClick: () => { setGitDialog(true) },
-          }, config.repo))
+      )
     }
 
     /**

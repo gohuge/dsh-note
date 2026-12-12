@@ -52,7 +52,7 @@ Under the tree sits the **Git repository** setting:
    - every note is written as `<folder>/<subfolder>/<title>.md`; files this plugin wrote last time that no longer match a note are deleted;
    - `git add` + `git commit` (nothing to commit is a success);
    - `git push` (the first push sets the upstream).
-5. The line under the button reports `Pushed N files · <sha>`, or the exact reason it failed. Clicking the repository line reopens the dialog, which also holds **Remove this repository**.
+5. A line under the button appears only when there is a result: `Pushed N files · <sha>`, or the exact reason it failed. The repository URL is no longer shown there — the gear reopens the dialog, which also holds **Remove this repository**.
 
 Facts worth knowing:
 

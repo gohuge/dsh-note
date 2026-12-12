@@ -1159,7 +1159,7 @@ window.__ModuleLoader__.load({
     // Every colour, radius, and size reads a host token; a missing token falls
     // back to a neutral value rather than a literal palette.
     const CSS = `
-.dsh-notes-context{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 4px;font-size:11px;line-height:1.4;color:var(--dsw-alias-label-caption)}
+.dsh-notes-context{display:flex;align-items:center;gap:6px;min-width:0;margin-right:auto;align-self:flex-start;padding:2px 4px;font-size:11px;line-height:1.4;color:var(--dsw-alias-label-caption)}
 .dsh-notes-context-label{flex:none;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
 .dsh-notes-context-select{min-width:0;max-width:220px;height:22px;padding:0 4px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11px;cursor:pointer}
 .dsh-notes-context-select:hover{border-color:var(--dsw-alias-border-l2)}

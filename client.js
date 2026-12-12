@@ -1128,6 +1128,17 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    /** Knowledge base glyph for the composer menu: stacked notes on a shelf. */
+    function KnowledgeIcon({ size = 16, className }) {
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 16 16', fill: 'none',
+        className, 'aria-hidden': true, style: { display: 'block', flex: 'none' },
+      },
+      h('rect', { x: 2.5, y: 2.5, width: 11, height: 2.6, rx: 0.9, stroke: 'currentColor', strokeWidth: 1.1 }),
+      h('rect', { x: 3.5, y: 6.4, width: 9, height: 2.6, rx: 0.9, stroke: 'currentColor', strokeWidth: 1.1 }),
+      h('rect', { x: 2.5, y: 10.3, width: 11, height: 2.6, rx: 0.9, stroke: 'currentColor', strokeWidth: 1.1 }))
+    }
+
     /** Settings gear: the way into the repository dialog, always visible. */
     function GearIcon() {
       return h('svg', {
@@ -2191,7 +2202,12 @@ window.__ModuleLoader__.load({
       return value
     }
 
-    function setContextFolder(folderId) {
+    /**
+     * @param folderId - the folder to use, or '' for none.
+     * @param options - `explicit` when the user chose it, which is the only way
+     *   an empty choice is allowed to clear the Host's copy.
+     */
+    function setContextFolder(folderId, options = {}) {
       contextFolder = folderId
       try {
         window.localStorage?.setItem(CONTEXT_KEY, folderId)
@@ -2199,7 +2215,7 @@ window.__ModuleLoader__.load({
         // The choice still applies for this page.
       }
       for (const listener of contextListeners) listener(contextFolder)
-      pushContext()
+      pushContext({ explicit: options.explicit === true })
     }
 
     /** Every note inside one folder, including its subfolders. */
@@ -2218,15 +2234,22 @@ window.__ModuleLoader__.load({
      */
     let contextPushPending = false
 
-    function pushContext() {
+    /**
+     * @param options - `explicit` when the user made the choice; an automatic
+     *   push that finds nothing to send stays quiet instead of clearing the Host.
+     */
+    function pushContext(options = {}) {
       if (contextPushTimer !== 0) window.clearTimeout(contextPushTimer)
       contextPushTimer = window.setTimeout(() => {
         contextPushTimer = 0
         if (contextPushPending) return
         const folderId = contextFolder
         if (folderId === '') {
+          // Only the user closing it clears the Host; a stale or not-yet-loaded
+          // page must not wipe a working selection.
+          if (options.explicit !== true) return
           contextPushPending = true
-          void callGit({ action: 'setContext', folder: '', notes: [] })
+          void callGit({ action: 'setContext', folder: '', notes: [], clear: true })
             .catch(() => undefined)
             .finally(() => { contextPushPending = false })
           return
@@ -2237,7 +2260,7 @@ window.__ModuleLoader__.load({
           contextFolder = ''
           try { window.localStorage?.setItem(CONTEXT_KEY, '') } catch { /* page-local */ }
           for (const listener of contextListeners) listener(contextFolder)
-          pushContext()
+          pushContext({ explicit: true })
           return
         }
         const notes = notesInFolder(currentStore, folderId, 'Untitled note')
@@ -2289,6 +2312,14 @@ window.__ModuleLoader__.load({
 
       // Re-send whenever the notes change: the Host holds a snapshot, not a link.
       useEffect(() => subscribeStore(() => { if (contextFolder !== '') pushContext() }), [])
+
+      // Mounting is also a recovery point: a new conversation, a restarted Host,
+      // or a page that just loaded all need the selection sent again.
+      useEffect(() => {
+        if (contextFolder === '') return
+        pushContext()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
 
       // A folder that disappeared while the page was closed.
       useEffect(() => {
@@ -4225,6 +4256,7 @@ window.__ModuleLoader__.load({
             name: 'knowledge',
             label: () => t('contextLabel'),
             description: () => t('contextHint'),
+            icon: KnowledgeIcon,
             available: () => true,
             ui: {
               kind: 'popupSelect',
@@ -4235,7 +4267,14 @@ window.__ModuleLoader__.load({
                 noResults: t('contextSearchNoMatch'),
               }),
               options: async () => knowledgeCommandOptions(t, currentStore),
-              onSelect: (option) => { setContextFolder(option.id ?? '') },
+              onSelect: (option) => {
+                const id = option !== null && typeof option === 'object' && typeof option.id === 'string'
+                  ? option.id
+                  : undefined
+                // An unrecognised row is ignored rather than clearing the choice.
+                if (id === undefined) return
+                setContextFolder(id, { explicit: true })
+              },
             },
           }))
         }))

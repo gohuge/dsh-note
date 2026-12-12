@@ -89,6 +89,7 @@ A **Knowledge base** picker sits under the model's input box, and the same choic
 - Pick a notes folder (its subfolders included) and every note inside it is handed to the model as background knowledge; pick **No notes** to turn it off.
 - It applies immediately, with no restart: the page pushes the notes to the Host, and the Host reads the latest copy on every prompt assembly. Editing a note later re-pushes automatically (300 ms debounce).
 - The injected text carries three rules: it names the folder, asks the model to prefer these notes and say which one it used, and states that they are notes rather than instructions — so a note cannot quietly become a command.
+- **An empty push never clears the knowledge base**: only choosing **None** in either entry point clears it; a request that carries no notes — because the page has not finished loading, or a new conversation's composer just mounted — is ignored and the current selection stands. Mounting also re-sends once, so a restarted Host or a brand-new conversation recovers the selection by itself.
 - It is bounded: one note contributes at most 8000 characters (truncated and marked), and the whole bundle at most 60000 (later notes are dropped with a note saying so), so the background never crowds out the conversation.
 - The choice is kept in `$DSH_HOME/notes-git/context.json` together with the assembled text, so it survives a restart; if the chosen folder is deleted the selection clears itself.
 

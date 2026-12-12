@@ -203,11 +203,20 @@ async function persistContext() {
 async function setContext(payload) {
   const folder = typeof payload?.folder === 'string' ? payload.folder.trim() : ''
   const notes = Array.isArray(payload?.notes) ? payload.notes : []
+  const clear = payload?.clear === true
   const empty = { folder: '', text: '', notes: 0, chars: 0, updatedAt: Date.now() }
-  if (folder === '' || notes.length === 0) {
+  if (clear) {
     contextState = empty
     await persistContext()
+    trace('background knowledge cleared')
     return { ok: true, value: { folder: '', notes: 0, chars: 0 } }
+  }
+  if (folder === '' || notes.length === 0) {
+    // A push that carries nothing is not an instruction to forget: it happens
+    // when the page has not loaded its notes yet, or when a new conversation's
+    // composer mounts. Keep what is already stored and report it back.
+    trace('empty push ignored; keeping "' + contextState.folder + '"')
+    return { ok: true, value: { folder: contextState.folder, notes: contextState.notes, chars: contextState.chars } }
   }
 
   const blocks = []
@@ -232,9 +241,8 @@ async function setContext(payload) {
     kept += 1
   }
   if (kept === 0) {
-    contextState = empty
-    await persistContext()
-    return { ok: true, value: { folder: '', notes: 0, chars: 0 } }
+    trace('no usable note text; keeping the previous selection')
+    return { ok: true, value: { folder: contextState.folder, notes: contextState.notes, chars: contextState.chars } }
   }
 
   const text = [
@@ -1011,10 +1019,17 @@ export function apply(ctx) {
           trace('systemPrompt.section missing')
           return
         }
+        let consulted = false
         sub.systemPrompt.section({
           name: 'dsh-notes:background',
           order: 400,
-          text: () => contextState.text,
+          text: () => {
+            if (!consulted) {
+              consulted = true
+              trace('prompt assembly consulted the knowledge base (' + contextState.text.length + ' chars)')
+            }
+            return contextState.text
+          },
         })
         trace('background knowledge section registered')
       } catch (error) {

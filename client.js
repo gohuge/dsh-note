@@ -1170,12 +1170,12 @@ window.__ModuleLoader__.load({
     // Every colour, radius, and size reads a host token; a missing token falls
     // back to a neutral value rather than a literal palette.
     const CSS = `
-.dsh-notes-context{display:flex;align-items:center;gap:6px;min-width:0;margin-right:auto;align-self:flex-start;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
-.dsh-notes-context-label{flex:none;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
-.dsh-notes-context-select{min-width:0;max-width:240px;height:22px;padding:0 4px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:inherit;font-size:12px;line-height:18px;cursor:pointer}
+.dsh-notes-context{display:flex;align-items:center;gap:6px;min-width:0;margin-right:auto;align-self:flex-start;font-size:calc(var(--dsh-content-font-size-secondary, 13px) - 1px);line-height:calc(20px + var(--dsh-content-font-delta-secondary, 0px));color:var(--dsw-alias-label-tertiary)}
+.dsh-notes-context-label{flex:none;white-space:nowrap;color:inherit}
+.dsh-notes-context-select{min-width:0;max-width:240px;height:calc(22px + var(--dsh-content-font-delta-secondary, 0px));padding:0 4px;border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font-family:inherit;font-size:inherit;line-height:inherit;cursor:pointer}
 .dsh-notes-context-select:hover{border-color:var(--dsw-alias-border-l2)}
 .dsh-notes-context-select:focus{outline:2px solid var(--dsw-alias-border-selected);outline-offset:1px}
-.dsh-notes-context-status{flex:none;white-space:nowrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+.dsh-notes-context-status{flex:none;white-space:nowrap;font-size:inherit;line-height:inherit;color:var(--dsw-alias-label-tertiary)}
 .dsh-notes-context-status[data-kind="ok"]{color:var(--dsw-alias-state-success-primary)}
 .dsh-notes-page{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;height:100%;min-height:0;box-sizing:border-box;position:relative;color:var(--dsw-alias-label-primary);font-size:var(--dsh-content-font-size-secondary,13px);line-height:1.5}
 .dsh-notes-page-head{display:flex;align-items:center;gap:4px;flex:none;padding:8px 8px 6px 12px;border-bottom:1px solid var(--dsw-alias-border-l1)}
